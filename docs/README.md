@@ -55,7 +55,7 @@ flowchart TD
     R --> S[".planning/STATE.md<br/>maintainers: phase + ADR tracking"]
     R --> D[docs/]
     D --> DR["README.md (this file)<br/>project-wide doc index"]
-    D --> AD["adr/<br/>11 accepted + 1 Proposed (Q1–Q27 + clarification ADR-0011; ADR-0012 Proposed)"]
+    D --> AD["adr/<br/>13 accepted, zero open (Q1–Q38; ADR-0011 is clarification-only)"]
     D --> P["phase-7/<br/>Phase 7 tmux stance + opt-in layout"]
 ```
 

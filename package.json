@@ -1,7 +1,7 @@
 {
 	"name": "pi-novel-scribe",
-	"version": "0.0.1",
-	"description": "Pi extension for long-form novel writing. Substrate-only MVP (Phase 0.5).",
+	"version": "0.4.0",
+	"description": "Pi extension for long-form novel writing. Five agents (Director, Planner, Writer, Critic, Continuity) + workflow engine + LLM wiki + en/zh i18n.",
 	"type": "module",
 	"keywords": [
 		"pi-package"

@@ -194,10 +194,12 @@ Unmatched input → Director asks exactly one clarifying question. Explicit
 
 ## 10. Current status
 
-v0.1 milestone **complete**: all 9 phases shipped (substrate → editor → agents →
-schemas → continuity → workflow → tmux widget → wiki → i18n), **232/232 tests
-passing**, ~82% statement coverage. Notably, subagents and skills are deliberately _not_
-shipped — per ADR-0005, they're "earned by measured need, not declared up front."
+v0.1 through v0.4 milestones **complete**: 15 implementation phases shipped (substrate → editor → agents →
+schemas → continuity → workflow → tmux widget → wiki → i18n → wiki-first context → multi-chapter planning →
+sample novel + CI smoke → writer frontmatter safety → embedding retrieval eval → prompt improvement),
+**357/357 tests passing**, ~91% statement coverage. Notably, subagents and skills are deliberately _not_
+shipped — per ADR-0005, they're "earned by measured need, not declared up front." Deferred to v0.5+
+(ADR-0013 §6): wst `prompts` table ingestion and the `lookup_wst_prompt` tool.
 
 ---
 
@@ -211,5 +213,5 @@ shipped — per ADR-0005, they're "earned by measured need, not declared up fron
 | `config/route.yaml`                  | Director routing table (9 intents + approval routes)                        |
 | `extensions/novel/schemas.ts`        | P0 domain model (8 entities)                                                |
 | `extensions/novel/canon.ts`          | canon change lifecycle (propose → validate → apply)                         |
-| `extensions/workflow/transitions.ts` | 12-edge workflow state graph                                                |
-| `docs/adr/0001–0007`                 | decision records (novel repo split, director router, subagents, wiki, i18n) |
+| `extensions/workflow/transitions.ts` | 13-edge workflow state graph                                                |
+| `docs/adr/0001–0013`                 | decision records (novel repo split, director router, subagents, wiki, i18n, multi-chapter planning, prompt improvement) |

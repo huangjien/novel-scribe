@@ -197,7 +197,7 @@ pi-novel-scribe/
 **Started:** 2026-09-20
 **Closed:** 2026-09-22
 **Tests (at start):** 282/282 passing
-**Tests (at end):** 283/283 passing (282 + 1 structural-invariants test on all 10 prompt files; coverage 84.18% stmts / 87.32% lines). Post-milestone hardening (same change): +24 tests covering canon-approval.ts, tmux/widget.ts (collectWidgetState + registerStatusWidget), i18n/strings/zh.ts, i18n/prompts.ts loader contract → 307/307; those four files now at 100/100/100/91% stmts. Second hardening pass: +50 tests for novel/requires-state.ts, novel/schemas.ts, novel/continuity.ts, agents/continuity.ts → 357/357; those files at 93.75/100/97.75/95.55% stmts; total coverage 91.24% stmts.
+**Tests (at end):** 283/283 passing (282 + 1 structural-invariants test on all 10 prompt files; coverage 84.18% stmts / 87.32% lines). Post-milestone hardening (same change): +24 tests covering canon-approval.ts, tmux/widget.ts (collectWidgetState + registerStatusWidget), i18n/strings/zh.ts, i18n/prompts.ts loader contract → 307/307; those four files now at 100/100/100/91% stmts. Second hardening pass: +50 tests for novel/requires-state.ts, novel/schemas.ts, novel/continuity.ts, agents/continuity.ts → 357/357; those files at 93.75/100/97.75/95.55% stmts; total coverage 91.24% stmts. Post-v0.4 maintenance: package version 0.0.1 → 0.4.0 (matches milestone); local type doubles aligned to published latest — @earendil-works/pi-ai + pi-coding-agent 0.85.1 → 1.4.0, typebox 1.3.30 → 1.4.3 (peer ranges stay `"*"`); 357/357 green on the new pins, zero API breaks.
 
 ### Implementation phases — all shipped
 
