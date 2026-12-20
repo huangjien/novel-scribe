@@ -28,6 +28,7 @@ v0.1 ships the full vertical — substrate, agents, schemas, workflow engine, an
 - **Phase 14 Embedding retrieval evaluation** — wiki search merges BM25 (FTS5) and 32-dim embedding candidates before the LLM rerank; a fixed 15-query ground-truth eval measured vector precision@1 0.933 vs BM25+LLM 0.867 → merged. Per [ADR-0012](docs/adr/0012-v0-3-writer-safety-and-embedding-eval.md) Q30/Q31.
 - **Phase 15 Prompt improvement** — all 10 agent system prompts (`prompts/*.md` + `prompts/zh/*.md`) rewritten to the wst structural template (Identity / Critical Constraints / Procedure / Output Schema / Anti-patterns), enforced by `tests/prompts.test.ts` structural invariants. Per [ADR-0013](docs/adr/0013-v0-4-prompt-improvement.md) Q33–Q38.
 - **v0.5 Upstream authoring stages** — `lookup_wst_prompt` (bilingual wst `prompts` lookup with soft misses); `/novel bible` (world / politics / characters + gated `state/world-truth.yaml`); `/novel outline` (structure template + runtime `system.snowflake_page` + `story/story-lines.yaml`); `/novel beats` with the opt-in planner gate (`story/beats/chapter-NNNN.md`); `/novel choices` (tropes + plot choices); rolling `story/recap.md`; orphan-prompt registry test; two-layer prompt evals (`npm run eval`, `npm run eval:judge`). Per [ADR-0014](docs/adr/0014-upstream-authoring-stages.md) Q39–Q45.
+- **v0.8.0 pstack product migration** — domain logic extracted to `packages/core` (no pi imports) with `packages/cli` (`bin/novel`) and thin pi / skills / agents adapters; per-repo `state/project-status.yaml` read model + `novel status --serve` live page; producer/QC model isolation with deterministic quality scoring and the `/novel approve` gate (`config/models.yaml`, `QC_SAME_MODEL` fail-closed); every step emits `StepResult` JSON + HTML under `state/runs/<run-id>/` from `templates/steps/`. Per [ADR-0016](docs/adr/0016-pstack-product-migration.md) Q48–Q54.
 
 ## Try it
 
@@ -66,26 +67,32 @@ saving rolls back. `/novel write` opens the next chapter file the same way.
 ## Layout
 
 ```
-extensions/
-  index.ts                       ExtensionAPI export; explicit /novel subcommands + tool registration
-  agents/                        director/planner/writer/critic/continuity (LLM-driven)
-  commands/                      novel-write, novel-bible, novel-outline, novel-beats, novel-choices
-  stages/                        bible/outline/beats/choices runners + corpus readers, artifacts, template-refs, planner-gate
-  orchestrator/                  director.ts (run_director), route.ts (loadRouteTable + matchRoute)
-  novel/                         schemas, canon, continuity, context packets, requires-state, yaml-extract, recap
-  editor/                        open.ts ($VISUAL → $EDITOR), gate.ts (openApprovalGate)
-  state/path-resolver.ts         novelRepo resolution (Q1 / ADR-0001)
-  workflow/                      status.ts (10-status enum + frontmatter), transitions.ts (BFS paths)
-  tmux/widget.ts                 status widget (works without tmux)
-  wiki/                          schema, db, fts, rerank, vector, cache, context, prompt.ts (lookup_wst_prompt)
-  i18n/                          language resolution, prompts.ts (AGENT_NAMES / STAGE_NAMES loaders), strings/{en,zh}.ts
-  tools/                         wiki-search, lookup-wst-prompt, bible, outline, beats, choices
+packages/
+  core/                          deterministic domain logic — no pi imports (ADR-0016 Q48)
+    agents/                      planner / writer / critic / continuity runners + reporting
+    stages/                      bible / outline / beats / choices runners + corpus readers + planner-gate
+    workflow/                    status enum + transitions + write/approve core
+    novel/                       schemas, canon, context packets, recap, resume-scan
+    wiki/                        schema, db, fts, vector, cache, search, inject, prompt
+    orchestrator/ editor/ commands/ i18n/ state/
+    quality*.ts                  producer/QC isolation + deterministic scoring + gate (Q50)
+    status.ts status-server.ts   project-status.yaml read model + live status page (Q49/Q52)
+    render.ts                    StepResult → JSON + HTML (Q51)
+    adapters.ts fs.ts browser.ts RuntimeEnv / Model / Editor / Browser ports
+  cli/novel.ts                   `novel` command dispatch
+  adapters/
+    pi/                          ModelRegistry bridge (model-runtime, stage-context, agent-deps)
+    skills/                      novel / novel-stages / novel-quality SKILL.md entry points
+    agents/                      agent-tool markdown entry points
+extensions/                      pi adapter layer — registers tools/commands, forwards to core
+  index.ts agents/ commands/ stages/ tools/ orchestrator/ wiki/ editor/ workflow/ i18n/ tmux/
+bin/novel                        `novel` executable (Node 22+, strip-types)
 config/
-  route.yaml                     13 intents (chapter routes + build_bible/outline/beats/choices)
-prompts/
-  <agent>.md + zh/<agent>.md     five agent prompts (v0.4 template)
-  stages/<stage>.md + zh/stages/ four upstream stage prompts (bible, outline, beats, choices)
-scripts/prompt-eval.ts           structural + judge prompt eval runner
+  route.yaml                     13 novel intents + meta route
+  models.yaml                    producer / qc / judge model roles (Q50)
+prompts/                         agent + stage prompts (en + zh)
+templates/                       layout.html, steps/*.html (Q51), status/ (Q52)
+scripts/                         prompt-eval.ts, release-check.ts
 evals/                           cases, envelope snapshots, report.yaml
 tests/                           74 vitest spec files (668 tests)
 ```
@@ -95,9 +102,11 @@ tests/                           74 vitest spec files (668 tests)
 | Doc                                                                | Purpose                                                                                                                                                          |
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [CONTEXT.md](CONTEXT.md)                                           | Canonical glossary of 23 locked architectural terms                                                                                                              |
-| [.planning/STATE.md](.planning/STATE.md)                           | Milestone + phase tracker (v0.1–v0.5 complete)                                                                                                                   |
+| [.planning/STATE.md](.planning/STATE.md)                           | Milestone + phase tracker (v0.1–v0.5 + v0.8.0 complete)                                                                                                          |
 | [docs/plans/2026-12-20-upstream-authoring-stages-design.md](docs/plans/2026-12-20-upstream-authoring-stages-design.md) | v0.5 upstream stages + six conventions design (已实现)                                                                                                             |
 | [docs/plans/2026-12-20-pstack-product-migration-design.md](docs/plans/2026-12-20-pstack-product-migration-design.md) | v0.8.0 pstack-style product migration design (已实现)                                                                                                              |
+| [docs/migration-v0.8.0.md](docs/migration-v0.8.0.md)                | Moving from the pi-only workflow to CLI + adapters (v0.8.0)                                                                                                      |
+| [docs/manual-zh.md](docs/manual-zh.md)                           | 中文安装使用手册(安装 + 全流程,v0.8.0)                                                                                                                            |
 | [pi-novel-architecture-review.md](pi-novel-architecture-review.md) | Original spec (v0.4 with Update Log)                                                                                                                             |
 | [AGENTS.md](AGENTS.md)                                             | Project guide for agent tools (conventions, rules)                                                                                                               |
 | [docs/README.md](docs/README.md)                                   | Project-wide doc index                                                                                                                                           |

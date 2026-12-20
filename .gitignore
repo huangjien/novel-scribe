@@ -17,3 +17,6 @@ examples/
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
+
+# Vendored wiki corpus snapshot (12 MB binary; restore from wst snapshots)
+data/*.db

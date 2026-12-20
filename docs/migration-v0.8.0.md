@@ -50,19 +50,26 @@ The rebuild is idempotent and does not retroactively invalidate existing `approv
 
 ## Quality model isolation
 
-`config/models.yaml` (or `<novelRepo>/.novel/models.yaml`) defines separate roles:
+`config/models.yaml` (or `<novelRepo>/.novel/models.yaml`) defines each role as an **ordered candidate chain** (`schema_version: 2`). The first entry is the primary; any candidate failure (auth error, insufficient balance, network, model missing from the registry) falls through to the next; only when every candidate fails does the command raise `MODEL_CHAIN_EXHAUSTED` (the message lists the chain and the last error). Failover is deterministic code (`packages/core/model-chain.ts`).
 
 ```yaml
+retry_wait_seconds: 10
 roles:
   producer:
-    provider: deepseek
-    model: deepseek-v4-pro
+    - provider: deepseek
+      model: deepseek-v4-pro
+    - provider: minimax
+      model: MiniMax-M3.1-Flash
   qc:
-    provider: openai
-    model: gpt-4.1-mini
+    - provider: zai
+      model: glm-5.3-flash
+    - provider: openai
+      model: gpt-6-astra
 ```
 
-If `producer` and `qc` resolve to the same `(provider, model)`, the command fails closed with `QC_SAME_MODEL`; no quality report is written and no model call is made.
+A top-level `retry_wait_seconds` line sets how long to wait between failover attempts (default 0, no wait; the final failing candidate is never followed by a wait).
+
+If the `producer` and `qc` primaries resolve to the same `(provider, model)`, the command fails closed with `QC_SAME_MODEL`; no quality report is written and no model call is made. The qc chain automatically excludes any candidate that also appears in the producer chain, so no failover combination can pair the producer with itself for QC. Stage commands pick the first producer model that exists in the registry.
 
 `novel quality <chapter>` writes `state/quality/chapter-NNNN.yaml`. `novel approve <chapter>` requires a report with `verdict: pass` and separate producer/QC provenance.
 

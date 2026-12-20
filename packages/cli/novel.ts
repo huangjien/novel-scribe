@@ -16,12 +16,7 @@ import { runWriterAgent } from "../core/agents/writer.ts"
 import { openInBrowser } from "../core/browser.ts"
 import { atomicWriteTextFile } from "../core/fs.ts"
 import { loadStagePrompt } from "../core/i18n/prompts.ts"
-import {
-	findModelConfigPath,
-	loadModelConfig,
-	QualityError,
-	resolveRolePair,
-} from "../core/quality.ts"
+import { findModelConfigPath, loadModelConfig, QualityError } from "../core/quality.ts"
 import { parseQualityResponse } from "../core/quality-response.ts"
 import { evaluateChapterQuality } from "../core/quality-runner.ts"
 import { type StepArtifact, type StepResult, writeStepOutput } from "../core/render.ts"
@@ -292,15 +287,7 @@ async function runQuality(args: ParsedArgs): Promise<number> {
 		? resolve(args.config)
 		: findModelConfigPath(args.repo, process.cwd())
 	const config = loadModelConfig(configPath)
-	const pair = resolveRolePair(config)
 	const registry = await createPiModelRegistry()
-	const qcModel = registry.find(pair.qc.provider, pair.qc.model)
-	if (!qcModel) {
-		throw new QualityError(
-			"MODEL_NOT_FOUND",
-			`QC model not available: ${pair.qc.provider}/${pair.qc.model}`,
-		)
-	}
 	const lang = chapterLanguage(args.repo, chapter, args.language)
 	const system = loadStagePrompt("quality", lang)
 	const result = await evaluateChapterQuality({
@@ -308,6 +295,13 @@ async function runQuality(args: ParsedArgs): Promise<number> {
 		chapter,
 		config,
 		callQc: async (request) => {
+			const qcModel = registry.find(request.qcModel.provider, request.qcModel.model)
+			if (!qcModel) {
+				throw new QualityError(
+					"MODEL_NOT_FOUND",
+					`QC model not available: ${request.qcModel.provider}/${request.qcModel.model}`,
+				)
+			}
 			const userMessage = `Working language: ${lang}\nChapter: ${request.chapter}\n\n${request.content}`
 			const response = await registry.complete(qcModel, {
 				systemPrompt: system,
@@ -326,7 +320,7 @@ async function runQuality(args: ParsedArgs): Promise<number> {
 			project: basename(args.repo),
 			status: report.verdict === "pass" ? "ok" : "waiting_for_author",
 			summary: `Chapter ${chapter}: score ${report.score} (${report.verdict})`,
-			inputs: { chapter, producer: pair.producer, qc: pair.qc },
+			inputs: { chapter, producer: report.producer_model, qc: report.qc_model },
 			artifacts: [{ path: `state/quality/chapter-${chapter}.yaml`, kind: "yaml" }],
 			sections: [
 				{

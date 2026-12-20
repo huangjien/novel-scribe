@@ -103,10 +103,10 @@ describe("chapter quality gate and approval", () => {
 		writeFileSync(
 			config,
 			yaml.dump({
-				schema_version: 1,
+				schema_version: 2,
 				roles: {
-					producer: { provider: "mock", model: "same" },
-					qc: { provider: "mock", model: "same" },
+					producer: [{ provider: "mock", model: "same" }],
+					qc: [{ provider: "mock", model: "same" }],
 				},
 			}),
 			"utf8",
@@ -126,6 +126,6 @@ describe("chapter quality gate and approval", () => {
 			{ encoding: "utf8" },
 		)
 		expect(result.status).toBe(1)
-		expect(result.stderr).toContain("different models")
+		expect(result.stderr).toContain("different primary models")
 	})
 })

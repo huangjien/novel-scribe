@@ -7,7 +7,6 @@ import {
 	loadModelConfig,
 	QualityError,
 	type QualityReport,
-	resolveRolePair,
 } from "../../packages/core/quality.ts"
 import { parseQualityResponse } from "../../packages/core/quality-response.ts"
 import { evaluateChapterQuality } from "../../packages/core/quality-runner.ts"
@@ -39,14 +38,6 @@ export function registerQualityTool(pi: ExtensionAPI): void {
 			const repo = resolveNovelRepo(ctx.cwd).path
 			const lang = resolveLanguage(ctx, { flag: params.language, cwd: ctx.cwd })
 			const config = loadModelConfig(findModelConfigPath(repo, ctx.cwd))
-			const pair = resolveRolePair(config)
-			const qcModel = ctx.modelRegistry.find(pair.qc.provider, pair.qc.model)
-			if (!qcModel) {
-				throw new QualityError(
-					"MODEL_NOT_FOUND",
-					`QC model not available: ${pair.qc.provider}/${pair.qc.model}`,
-				)
-			}
 			const chapter = chapterIdFromParam(params.chapter_id)
 			const system = loadStagePrompt("quality", lang)
 			const result = await evaluateChapterQuality({
@@ -54,6 +45,13 @@ export function registerQualityTool(pi: ExtensionAPI): void {
 				chapter,
 				config,
 				callQc: async (request) => {
+					const qcModel = ctx.modelRegistry.find(request.qcModel.provider, request.qcModel.model)
+					if (!qcModel) {
+						throw new QualityError(
+							"MODEL_NOT_FOUND",
+							`QC model not available: ${request.qcModel.provider}/${request.qcModel.model}`,
+						)
+					}
 					const userMessage = `Working language: ${lang}\nChapter: ${request.chapter}\n\n${request.content}`
 					const response = await ctx.modelRegistry.complete(
 						qcModel,
@@ -76,7 +74,7 @@ export function registerQualityTool(pi: ExtensionAPI): void {
 					project: basename(repo),
 					status: report.verdict === "pass" ? "ok" : "waiting_for_author",
 					summary: `Chapter ${chapter}: score ${report.score} (${report.verdict})`,
-					inputs: { chapter, producer: pair.producer, qc: pair.qc },
+					inputs: { chapter, producer: report.producer_model, qc: report.qc_model },
 					artifacts: [{ path: `state/quality/chapter-${chapter}.yaml`, kind: "yaml" }],
 					sections: [
 						{

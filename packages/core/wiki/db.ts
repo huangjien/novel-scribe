@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { dirname, join, resolve } from "node:path"
 import type { DatabaseSync as DatabaseSyncType } from "node:sqlite"
+import { fileURLToPath } from "node:url"
 import type { WikiTable } from "./schema.ts"
 
 const nodeRequire = createRequire(import.meta.url)
@@ -9,8 +10,10 @@ const sqliteModule = nodeRequire("node:sqlite") as typeof import("node:sqlite")
 export const DatabaseSync = sqliteModule.DatabaseSync
 export type { DatabaseSyncType }
 
-export const DEFAULT_WIKI_DB_PATH =
-	"/Users/huangjien/workspace/wst/novel_harness/data/snapshots/scribe-2026-08-07-authorconsole-restore.db"
+/** In-repo snapshot of the wst reference corpus; wikiDbPath overrides it. */
+export const DEFAULT_WIKI_DB_PATH = fileURLToPath(
+	new URL("../../../data/scribe-2026-08-07-authorconsole-restore.db", import.meta.url),
+)
 
 export type DatabaseSyncInstance = DatabaseSyncType
 

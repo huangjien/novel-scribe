@@ -15,9 +15,17 @@ export interface ModelRef {
 
 export type ModelRole = "producer" | "qc" | "judge"
 
+/** One role's models: `primary` is the first choice, `fallbacks` are tried in order. */
+export interface RoleChain {
+	readonly primary: ModelRef
+	readonly fallbacks: readonly ModelRef[]
+}
+
 export interface ModelConfig {
 	readonly schema_version: number
-	readonly roles: Readonly<Partial<Record<ModelRole, ModelRef>>>
+	/** Seconds to wait after a failed candidate before trying the next one. */
+	readonly retry_wait_seconds: number
+	readonly roles: Readonly<Partial<Record<ModelRole, RoleChain>>>
 }
 
 export interface QualityThresholds {
@@ -82,17 +90,45 @@ function parseModelRef(value: unknown, label: string): ModelRef {
 	return { provider, model }
 }
 
+function parseRoleChain(value: unknown, label: string): RoleChain {
+	if (!Array.isArray(value) || value.length === 0) {
+		throw new QualityError(
+			"MODEL_CONFIG_INVALID",
+			`${label} must be a non-empty ordered list of {provider, model} candidates`,
+		)
+	}
+	const primary = parseModelRef(value[0], `${label}[0]`)
+	const fallbacks: ModelRef[] = []
+	const seen = new Set<string>([modelKey(primary)])
+	for (const [index, entry] of value.slice(1).entries()) {
+		const ref = parseModelRef(entry, `${label}[${index + 1}]`)
+		const key = modelKey(ref)
+		if (seen.has(key)) continue
+		seen.add(key)
+		fallbacks.push(ref)
+	}
+	return { primary, fallbacks }
+}
+
 export function parseModelConfig(raw: unknown): ModelConfig {
 	const record = asRecord(raw)
 	if (!record) throw new QualityError("MODEL_CONFIG_INVALID", "models config must be a mapping")
 	const roles = asRecord(record.roles)
 	if (!roles) throw new QualityError("MODEL_CONFIG_INVALID", "models config needs roles")
-	const parsed: Partial<Record<ModelRole, ModelRef>> = {}
+	const parsed: Partial<Record<ModelRole, RoleChain>> = {}
 	for (const role of ["producer", "qc", "judge"] as const) {
-		if (roles[role] !== undefined) parsed[role] = parseModelRef(roles[role], `roles.${role}`)
+		if (roles[role] !== undefined) parsed[role] = parseRoleChain(roles[role], `roles.${role}`)
+	}
+	const retryWait = record.retry_wait_seconds
+	if (
+		typeof retryWait !== "undefined" &&
+		(typeof retryWait !== "number" || !Number.isFinite(retryWait) || retryWait < 0)
+	) {
+		throw new QualityError("MODEL_CONFIG_INVALID", "retry_wait_seconds must be a number >= 0")
 	}
 	return {
 		schema_version: typeof record.schema_version === "number" ? record.schema_version : 1,
+		retry_wait_seconds: typeof retryWait === "number" ? retryWait : 0,
 		roles: parsed,
 	}
 }
@@ -124,19 +160,29 @@ function modelKey(model: ModelRef): string {
 	return `${model.provider.trim().toLowerCase()}\0${model.model.trim().toLowerCase()}`
 }
 
-export function resolveRolePair(config: ModelConfig): { producer: ModelRef; qc: ModelRef } {
+export function resolveRoleChains(config: ModelConfig): { producer: RoleChain; qc: RoleChain } {
 	const producer = config.roles.producer
 	const qc = config.roles.qc
 	if (!producer)
 		throw new QualityError("MODEL_ROLE_MISSING", "models config is missing roles.producer")
 	if (!qc) throw new QualityError("MODEL_ROLE_MISSING", "models config is missing roles.qc")
-	if (modelKey(producer) === modelKey(qc)) {
+	if (modelKey(producer.primary) === modelKey(qc.primary)) {
 		throw new QualityError(
 			"QC_SAME_MODEL",
-			`producer and qc must use different models (both resolve to ${producer.provider}/${producer.model})`,
+			`producer and qc must use different primary models (both resolve to ${producer.primary.provider}/${producer.primary.model})`,
 		)
 	}
-	return { producer, qc }
+	// The qc chain never contains a producer candidate, so no failover
+	// combination can pair the chapter's producer with itself for QC.
+	const producerKeys = new Set([producer.primary, ...producer.fallbacks].map(modelKey))
+	if (producerKeys.has(modelKey(qc.primary))) {
+		throw new QualityError(
+			"QC_SAME_MODEL",
+			`qc primary ${qc.primary.provider}/${qc.primary.model} also appears in the producer chain; pick a non-overlapping qc model`,
+		)
+	}
+	const qcFallbacks = qc.fallbacks.filter((ref) => !producerKeys.has(modelKey(ref)))
+	return { producer, qc: { primary: qc.primary, fallbacks: qcFallbacks } }
 }
 
 function validateAxis(value: unknown, axis: QualityAxis): number {

@@ -32,14 +32,14 @@ afterEach(() => {
 	vi.restoreAllMocks()
 })
 
-function writeModels(producerModel: string, qcModel: string): void {
+function writeModels(producerModels: string[], qcModels: string[]): void {
 	writeFileSync(
 		join(tmpDir, ".novel", "models.yaml"),
 		yaml.dump({
-			schema_version: 1,
+			schema_version: 2,
 			roles: {
-				producer: { provider: "mock", model: producerModel },
-				qc: { provider: "mock", model: qcModel },
+				producer: producerModels.map((model) => ({ provider: "mock", model })),
+				qc: qcModels.map((model) => ({ provider: "mock", model })),
 			},
 		}),
 		"utf8",
@@ -54,7 +54,7 @@ describe("delegate_to_quality tool", () => {
 	})
 
 	it("scores a chapter with a distinct QC model and writes report plus HTML", async () => {
-		writeModels("producer", "qc")
+		writeModels(["producer"], ["qc"])
 		const pi = makeFakePi()
 		registerQualityTool(pi)
 		const complete = vi.fn().mockResolvedValue({
@@ -87,7 +87,7 @@ describe("delegate_to_quality tool", () => {
 	})
 
 	it("fails closed without calling the model when producer and QC are the same", async () => {
-		writeModels("same", "same")
+		writeModels(["same"], ["same"])
 		const pi = makeFakePi()
 		registerQualityTool(pi)
 		const complete = vi.fn()
@@ -99,8 +99,33 @@ describe("delegate_to_quality tool", () => {
 		})
 		await expect(
 			pi.get("delegate_to_quality").execute("q", { chapter_id: "0001" }, undefined, undefined, ctx),
-		).rejects.toThrow(/different models|QC_SAME_MODEL/)
+		).rejects.toThrow(/different (primary )?models|QC_SAME_MODEL/)
 		expect(complete).not.toHaveBeenCalled()
 		expect(find).not.toHaveBeenCalled()
+	})
+
+	it("fails over to the next qc candidate when the primary model is missing", async () => {
+		writeModels(["producer"], ["qc-missing", "qc"])
+		const pi = makeFakePi()
+		registerQualityTool(pi)
+		const complete = vi.fn().mockResolvedValue({
+			content: [{ type: "text", text: `\`\`\`yaml\n${VALID_QUALITY_YAML}\n\`\`\`` }],
+		})
+		const find = vi.fn((provider: string, model: string) =>
+			model === "qc-missing" ? undefined : { provider, id: model },
+		)
+		const ctx = makeFakeCtx({
+			cwd: tmpDir,
+			model: { id: "producer" },
+			modelRegistry: { complete, find },
+		})
+		const result = (await pi
+			.get("delegate_to_quality")
+			.execute("q", { chapter_id: "0001" }, undefined, undefined, ctx)) as {
+			details: { report: { qc_model: { provider: string; model: string } } }
+		}
+		expect(find).toHaveBeenCalledWith("mock", "qc-missing")
+		expect(complete).toHaveBeenCalledTimes(1)
+		expect(result.details.report.qc_model).toEqual({ provider: "mock", model: "qc" })
 	})
 })

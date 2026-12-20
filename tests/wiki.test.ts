@@ -7,6 +7,7 @@ import {
 	_resetWikiDbCache,
 	DatabaseSync,
 	type DatabaseSyncInstance,
+	DEFAULT_WIKI_DB_PATH,
 	ftsColumnsFor,
 	openWikiDb,
 	readWikiDbPathSetting,
@@ -266,7 +267,7 @@ describe("extensions/wiki/db", () => {
 
 	it("readWikiDbPathSetting returns null when no settings file exists", () => {
 		const path = resolveWikiDbPath(tmpDir)
-		expect(path).toMatch(/snapshots\/scribe-/)
+		expect(path).toBe(DEFAULT_WIKI_DB_PATH)
 	})
 
 	it("openWikiDb opens the DB and exposes FTS5 virtual tables", () => {

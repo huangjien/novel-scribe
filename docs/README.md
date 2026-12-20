@@ -13,6 +13,7 @@ specific doc only when you know what you're looking for.
 | [pi-novel-architecture-review.md](../pi-novel-architecture-review.md) | design reviewers                           | You want the original spec (v0.4) and the Update Log. |
 | [.planning/STATE.md](../.planning/STATE.md)                           | maintainers                                | You want milestone + phase + ADR tracking.            |
 | [migration-v0.8.0.md](./migration-v0.8.0.md)                          | users / maintainers                        | You are moving from the pi-only workflow to CLI + adapters. |
+| [manual-zh.md](./manual-zh.md)                                        | users (Chinese)                            | 中文安装使用手册:安装、建仓、配置、逐步写作全流程。                   |
 
 ## Architecture Decision Records
 

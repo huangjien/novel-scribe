@@ -1,11 +1,26 @@
-schema_version: 1
+schema_version: 2
+retry_wait_seconds: 600 # 候选失败后等多少秒再试下一个(0 = 立即;最后一个候选失败后不再等待)
+# 模型角色配置(ADR-0016 Q50,链式回退版)。每个角色是有序候选链:
+#   依次尝试;某个候选调用失败(auth 错误 / 余额不足 / 网络 / 模型缺失等)
+#   自动切到下一个;全部失败才报 MODEL_CHAIN_EXHAUSTED。第 1 个是首选。
+# 规则:
+#   - producer 与 qc 的首选必须不同;qc 链会自动剔除与 producer 重叠的候选,
+#     保证任何回退组合都不会出现"生产=质控"同模型(QC_SAME_MODEL,失败关闭)。
+#   - judge 仅用于评测(npm run eval:judge),无隔离约束。
+#   - 覆盖:在小说仓库放 <repo>/.novel/models.yaml,或 --config <路径>。
 roles:
-  producer:
-    provider: deepseek
-    model: deepseek-v4-pro
-  qc:
-    provider: openai
-    model: gpt-4.1-mini
-  judge:
-    provider: mock-alt
-    model: mock-alt
+  producer: # 写作/生产
+    - provider: deepseek
+      model: deepseek-v4-pro
+    - provider: minimax
+      model: MiniMax-M3.1-Flash
+  qc: # 质控评审(与 producer 不同家族)
+    - provider: zai
+      model: glm-5.3-flash
+    - provider: openai
+      model: gpt-6-astra
+  judge: # 评测裁判(与生成方分离)
+    - provider: openai
+      model: gpt-6-astra
+    - provider: minimax
+      model: MiniMax-M3.1-Flash

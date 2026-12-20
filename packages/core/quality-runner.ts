@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
+import { runWithModelChain } from "./model-chain.ts"
 import {
 	buildQualityReport,
 	type ModelConfig,
@@ -7,7 +8,7 @@ import {
 	type QualityAxes,
 	QualityError,
 	type QualityReport,
-	resolveRolePair,
+	resolveRoleChains,
 	writeQualityReport,
 } from "./quality.ts"
 import type { QualityCallResult } from "./quality-response.ts"
@@ -30,7 +31,7 @@ export async function evaluateChapterQuality(input: {
 	readonly callQc: QualityCaller
 	readonly now?: Date
 }): Promise<{ readonly report: QualityReport; readonly reportPath: string }> {
-	const pair = resolveRolePair(input.config)
+	const chains = resolveRoleChains(input.config)
 	if (!/^\d{4}$/.test(input.chapter)) {
 		throw new QualityError("CHAPTER_ID_INVALID", `chapter must be a 4-digit id: ${input.chapter}`)
 	}
@@ -39,17 +40,24 @@ export async function evaluateChapterQuality(input: {
 		throw new QualityError("CHAPTER_MISSING", `chapter not found: ${chapterPath}`)
 	}
 	const content = readFileSync(chapterPath, "utf8")
-	const response = await input.callQc({
-		role: "qc",
-		producerModel: pair.producer,
-		qcModel: pair.qc,
-		chapter: input.chapter,
-		content,
-	})
+	const qcRun = await runWithModelChain(
+		[chains.qc.primary, ...chains.qc.fallbacks],
+		"qc",
+		(qcModel) =>
+			input.callQc({
+				role: "qc",
+				producerModel: chains.producer.primary,
+				qcModel,
+				chapter: input.chapter,
+				content,
+			}),
+		{ waitMs: input.config.retry_wait_seconds * 1000 },
+	)
+	const response = qcRun.result
 	const report = buildQualityReport({
 		chapter: input.chapter,
-		producerModel: pair.producer,
-		qcModel: pair.qc,
+		producerModel: chains.producer.primary,
+		qcModel: qcRun.used,
 		axes: response.axes as QualityAxes,
 		issues: response.issues ?? [],
 		evidence: response.evidence ?? [],

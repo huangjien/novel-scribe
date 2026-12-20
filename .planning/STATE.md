@@ -260,7 +260,7 @@ pi-novel-scribe/
 
 ## Milestone: v0.8.0 — pstack 式产品迁移（已完成）
 
-**Status:** in progress（`package.json` / `package-lock.json` 版本已置为 `0.8.0`；ADR-0016 accepted）
+**Status:** 已完成（`package.json` / `package-lock.json` 版本已置为 `0.8.0`；ADR-0016 accepted；668/668 passing）
 **Started:** 2026-12-20
 **Design doc:** [docs/plans/2026-12-20-pstack-product-migration-design.md](../docs/plans/2026-12-20-pstack-product-migration-design.md)
 **ADR:** [docs/adr/0016-pstack-product-migration.md](../docs/adr/0016-pstack-product-migration.md)（Q48–Q54）
@@ -285,3 +285,11 @@ pi-novel-scribe/
 - [x] 5 — 实时状态页（`novel status --serve` + 原生 HTML/JS 轮询 + `--html` 静态快照）
 - [x] 6 — pstack adapter + `novel` CLI 收口（`novel status/quality/approve/write/bible/outline/beats/choices`、`packages/adapters/pi/model-runtime.ts`、`packages/adapters/pi/stage-context.ts`、skills 矩阵 `novel` / `novel-stages` / `novel-quality`、agents 入口 `packages/adapters/agents/`、pi adapter README 已落地；`packages/core/workflow/write.ts` 已承接 `/novel write` 核心逻辑；`packages/core/agents/reporting.ts`、`packages/core/wiki/template-refs.ts`、`packages/core/novel/requires-state.ts`、`packages/core/wiki/context.ts`、`packages/core/wiki/search.ts`、`packages/core/wiki/inject.ts`、`packages/core/agents/writer.ts`、`packages/core/agents/critic.ts`、`packages/core/agents/continuity.ts`、`packages/core/agents/planner.ts`、`packages/core/stages/planner-gate.ts`、`packages/core/orchestrator/director.ts` 已抽离；CLI 已补齐 `novel plan/draft/review/continuity`；`packages/core/i18n/resolve.ts`、`packages/core/stages/common.ts`（纯 stage 校验/摘要/门禁 helper）、`packages/core/stages/runtime.ts`、`packages/core/stages/bible.ts`、`packages/core/stages/outline.ts`、`packages/core/stages/beats.ts`、`packages/core/stages/choices.ts`（四个 stage runner）、`packages/core/commands/common.ts`（参数解析/StepResult/标签 helper）、`packages/core/agents/common.ts`（工具元数据/结果文本 helper）已抽离；剩余逐模块 adapter 化）
 - [x] 7 — 文档同步与发布（`docs/migration-v0.8.0.md` 迁移指南与 docs 索引已落地；`novel --version` / `-v`、CLI 版本测试、`novel write` CLI 集成测试、`npm run release:check` 预检脚本已落地并预检通过（v0.8.0）；剩余旧重复实现清理）
+
+---
+
+## Post-v0.8.0 follow-up (2026-12-20)
+
+- [x] Model role chains with deterministic failover — `roles.<role>` in `config/models.yaml` is now an ordered candidate list (`schema_version: 2`, parsed into `RoleChain {primary, fallbacks}`); `packages/core/model-chain.ts` (`runWithModelChain` / `findFirstAvailable`) falls through on any candidate failure (auth / balance / network / missing model) and raises `MODEL_CHAIN_EXHAUSTED` only when the whole chain fails; a top-level `retry_wait_seconds` line sets the delay between failover attempts (default 0; no wait after the final failure); the qc chain auto-excludes producer overlaps so no failover pair violates `QC_SAME_MODEL`; stage commands select the first producer model present in the registry; quality reports and step HTML record the qc model actually used.
+
+- [x] Wiki corpus snapshot vendored into the repo — copied the wst snapshot to `data/scribe-2026-08-07-authorconsole-restore.db` (12 MB, read-only); `DEFAULT_WIKI_DB_PATH` in `packages/core/wiki/db.ts` now resolves repo-relative via `import.meta.url`, removing the machine-specific absolute path; `wikiDbPath` in `.pi/settings.json` remains the override for alternate corpora.
