@@ -200,6 +200,20 @@ describe("findDivergences", () => {
 		expect(divergences[0]?.type).toBe("authored-no-derived")
 	})
 
+	it("derives multiple characters in a single chapter pass", () => {
+		makeChapter("0001.md", APPROVED_CH1)
+		makeChapter("0002.md", APPROVED_CH2)
+		makeBeliefs(`characters:
+  sara:
+    believes: []
+    authored_overrides: ["lighthouse-arrival", "miguel-reveal"]
+  miguel:
+    believes: []
+    authored_overrides: ["watcher-planted"]
+`)
+		expect(findDivergences(sandbox, 999)).toEqual([])
+	})
+
 	it("returns empty array when authored overrides match derivation", () => {
 		makeChapter("0001.md", APPROVED_CH1)
 		makeChapter("0002.md", APPROVED_CH2)
@@ -306,6 +320,15 @@ describe("findArcStageDivergences", () => {
 		mkdirSync(join(sandbox, "chapters"), { recursive: true })
 		plannedChapter("0001.md", "planned", 1, {})
 		plannedChapter("0003.md", "planned", 3, { ghost: "x" })
+		expect(findArcStageDivergences(sandbox)).toEqual([])
+	})
+
+	it("invalidates cached chapter metadata when a file changes", () => {
+		mkdirSync(join(sandbox, "chapters"), { recursive: true })
+		makeArc("sara", "trust")
+		plannedChapter("0003.md", "planned", 3, { sara: "isolation" })
+		expect(findArcStageDivergences(sandbox)).toHaveLength(1)
+		plannedChapter("0003.md", "planned", 3, { sara: "trust" })
 		expect(findArcStageDivergences(sandbox)).toEqual([])
 	})
 })

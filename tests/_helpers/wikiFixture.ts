@@ -57,9 +57,9 @@ CREATE TABLE writing_patterns (
     id TEXT PRIMARY KEY,
     idx INTEGER NOT NULL,
     title TEXT NOT NULL,
-    summary TEXT,
+    description TEXT,
     content TEXT,
-    language_code TEXT NOT NULL DEFAULT 'en',
+    language TEXT NOT NULL DEFAULT 'en',
     embedding TEXT,
     created_by TEXT,
     created_at TEXT NOT NULL,
@@ -67,12 +67,12 @@ CREATE TABLE writing_patterns (
     source TEXT NOT NULL DEFAULT 'supabase'
 );
 CREATE VIRTUAL TABLE writing_patterns_fts USING fts5(
-    title, summary, content,
+    title, description, content,
     content='writing_patterns', content_rowid='rowid'
 );
 CREATE TRIGGER writing_patterns_ai AFTER INSERT ON writing_patterns BEGIN
-    INSERT INTO writing_patterns_fts(rowid, title, summary, content)
-    VALUES (new.rowid, new.title, new.summary, new.content);
+    INSERT INTO writing_patterns_fts(rowid, title, description, content)
+    VALUES (new.rowid, new.title, new.description, new.content);
 END;
 `
 
@@ -106,7 +106,7 @@ export function seedWikiFixture(dbPath: string): void {
 		"2026-03-01T00:00:00Z",
 	)
 	const insertPattern = db.prepare(
-		`INSERT INTO writing_patterns (id, idx, title, summary, content, language_code, created_at, updated_at)
+		`INSERT INTO writing_patterns (id, idx, title, description, content, language, created_at, updated_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 	)
 	insertPattern.run(
@@ -358,7 +358,7 @@ export function seedEmbeddingEvalFixture(dbPath: string): void {
 		},
 	]
 	const insertPattern = db.prepare(
-		`INSERT INTO writing_patterns (id, idx, title, summary, content, language_code, embedding, created_at, updated_at)
+		`INSERT INTO writing_patterns (id, idx, title, description, content, language, embedding, created_at, updated_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 	)
 	for (const r of patterns) {

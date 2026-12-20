@@ -122,9 +122,9 @@ CREATE TABLE writing_patterns (
     id TEXT PRIMARY KEY,
     idx INTEGER NOT NULL,
     title TEXT NOT NULL,
-    summary TEXT,
+    description TEXT,
     content TEXT,
-    language_code TEXT NOT NULL DEFAULT 'en',
+    language TEXT NOT NULL DEFAULT 'en',
     embedding TEXT,
     created_by TEXT,
     created_at TEXT NOT NULL,
@@ -132,18 +132,18 @@ CREATE TABLE writing_patterns (
     source TEXT NOT NULL DEFAULT 'supabase'
 );
 CREATE VIRTUAL TABLE writing_patterns_fts USING fts5(
-    title, summary, content,
+    title, description, content,
     content='writing_patterns', content_rowid='rowid'
 );
 CREATE TRIGGER writing_patterns_ai AFTER INSERT ON writing_patterns BEGIN
-    INSERT INTO writing_patterns_fts(rowid, title, summary, content)
-    VALUES (new.rowid, new.title, new.summary, new.content);
+    INSERT INTO writing_patterns_fts(rowid, title, description, content)
+    VALUES (new.rowid, new.title, new.description, new.content);
 END;
 
 CREATE TABLE prompts (
     id TEXT PRIMARY KEY,
     idx INTEGER NOT NULL,
-    title TEXT NOT NULL,
+    prompt_key TEXT NOT NULL,
     content TEXT NOT NULL,
     language TEXT NOT NULL DEFAULT 'en',
     embedding TEXT,
@@ -153,12 +153,12 @@ CREATE TABLE prompts (
     source TEXT NOT NULL DEFAULT 'supabase'
 );
 CREATE VIRTUAL TABLE prompts_fts USING fts5(
-    title, content,
+    prompt_key, content,
     content='prompts', content_rowid='rowid'
 );
 CREATE TRIGGER prompts_ai AFTER INSERT ON prompts BEGIN
-    INSERT INTO prompts_fts(rowid, title, content)
-    VALUES (new.rowid, new.title, new.content);
+    INSERT INTO prompts_fts(rowid, prompt_key, content)
+    VALUES (new.rowid, new.prompt_key, new.content);
 END;
 `
 
@@ -298,8 +298,8 @@ describe("extensions/wiki/db", () => {
 			"character_synopses",
 		])
 		expect(ftsColumnsFor("scene_templates")).toEqual(["title", "scene_summaries", "scene_synopses"])
-		expect(ftsColumnsFor("writing_patterns")).toEqual(["title", "summary", "content"])
-		expect(ftsColumnsFor("prompts")).toEqual(["title", "content"])
+		expect(ftsColumnsFor("writing_patterns")).toEqual(["title", "description", "content"])
+		expect(ftsColumnsFor("prompts")).toEqual(["prompt_key", "content"])
 	})
 
 	it("readWikiDbPathSetting skips malformed settings files and stops at the filesystem root", () => {
@@ -368,12 +368,12 @@ describe("extensions/wiki/fts", () => {
 		expect(summaryColumnFor("story_lines")).toBe("description")
 		expect(summaryColumnFor("character_templates")).toBe("character_summaries")
 		expect(summaryColumnFor("scene_templates")).toBe("scene_summaries")
-		expect(summaryColumnFor("writing_patterns")).toBe("summary")
+		expect(summaryColumnFor("writing_patterns")).toBe("description")
 		expect(summaryColumnFor("prompts")).toBe("content")
 		expect(languageColumnFor("story_lines")).toBe("language")
 		expect(languageColumnFor("character_templates")).toBe("language_code")
 		expect(languageColumnFor("scene_templates")).toBe("language_code")
-		expect(languageColumnFor("writing_patterns")).toBe("language_code")
+		expect(languageColumnFor("writing_patterns")).toBe("language")
 		expect(languageColumnFor("prompts")).toBe("language")
 	})
 
@@ -560,12 +560,45 @@ describe("extensions/wiki/index — searchWiki end-to-end", () => {
 		expect(ids).toContain("sl-vec-only")
 	})
 
-	it("throws when rerank defaults to true and no model is bound", async () => {
+	it("defaults to local ranking with no model bound", async () => {
 		const cwd = writeSettings(dbPath)
 		const ctx = makeCtx(cwd)
-		await expect(searchWiki(ctx, "narrative", { tables: ["story_lines"] })).rejects.toThrow(
-			/wiki rerank requires an active model/,
-		)
+		const result = await searchWiki(ctx, "narrative", { tables: ["story_lines"] })
+		expect(result.reranked).toBe(false)
+		expect(result.candidates.length).toBeGreaterThan(0)
+	})
+
+	it("throws when rerank is explicitly requested and no model is bound", async () => {
+		const cwd = writeSettings(dbPath)
+		const ctx = makeCtx(cwd)
+		await expect(
+			searchWiki(ctx, "narrative", { tables: ["story_lines"], rerank: true }),
+		).rejects.toThrow(/wiki rerank requires an active model/)
+	})
+
+	it("refreshes parsed embedding cache when rows change", async () => {
+		const cwd = writeSettings(dbPath)
+		const ctx = makeCtx(cwd)
+		const first = await searchWiki(ctx, "harbor", { rerank: false })
+		expect(first.candidates.map((c) => c.id)).not.toContain("sl-new-vec")
+		const seed = new DatabaseSync(dbPath)
+		seed
+			.prepare(
+				`INSERT INTO story_lines (id, title, description, content, language, embedding, created_at)
+				 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			)
+			.run(
+				"sl-new-vec",
+				"Harbor Lantern",
+				"A lantern reveals the harbor",
+				"A lantern reveals the harbor at night",
+				"en",
+				JSON.stringify(textToVector("harbor lantern night")),
+				"2026-04-03T00:00:00Z",
+			)
+		seed.close()
+		const second = await searchWiki(ctx, "harbor", { rerank: false })
+		expect(second.candidates.map((c) => c.id)).toContain("sl-new-vec")
 	})
 
 	it("clamps a NaN topN to the lower bound", async () => {

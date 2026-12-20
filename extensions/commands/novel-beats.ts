@@ -1,16 +1,18 @@
 /**
  * `/novel beats` command handler. Per design §4.3 / ADR-0014.
- *
- * Parses `--chapter N`, `--chapters N`, and `--lang=en|zh`, runs the
- * beats stage, and reports each gated artifact outcome and any rollback
- * stop.
  */
 
 import type { ExtensionCommandContext } from "@earendil-works/pi-coding-agent"
 import type { EditorInjection } from "../editor/open.ts"
-import { type Language, resolveLanguage } from "../i18n/index.ts"
+import type { Language } from "../i18n/index.ts"
 import { type BeatsRunResult, runNovelBeats } from "../stages/beats.ts"
-import { resolveNovelRepo } from "../state/path-resolver.ts"
+import {
+	readLangFlag,
+	reportArtifacts,
+	reportRollback,
+	runStageCommand,
+	tokenizeArgs,
+} from "./common.ts"
 
 export interface BeatsArgs {
 	chapter?: number
@@ -19,51 +21,36 @@ export interface BeatsArgs {
 }
 
 export function parseBeatsArgs(args: string): BeatsArgs {
-	const tokens = args
-		.trim()
-		.split(/\s+/)
-		.filter((token) => token.length > 0)
+	const tokens = tokenizeArgs(args)
 	const result: BeatsArgs = {}
 	for (let i = 0; i < tokens.length; i++) {
 		const token = tokens[i] ?? ""
-		if (applyBeatsToken(result, token, tokens[i + 1])) i++
+		const match = /^--(chapter|chapters)(?:=(.*))?$/.exec(token)
+		if (match) {
+			i += applyChapterToken(result, match, tokens[i + 1])
+		}
 	}
+	const language = readLangFlag(tokens)
+	if (language) result.language = language
 	return result
-}
-
-function applyBeatsToken(result: BeatsArgs, token: string, next: string | undefined): boolean {
-	const chapterMatch = /^--(chapter|chapters)(?:=(.*))?$/.exec(token)
-	if (chapterMatch) return applyChapterToken(result, chapterMatch, next)
-	if (token.startsWith("--lang=")) {
-		const value = token.slice("--lang=".length)
-		if (value === "en" || value === "zh") result.language = value
-	}
-	return false
 }
 
 function applyChapterToken(
 	result: BeatsArgs,
 	match: RegExpExecArray,
 	next: string | undefined,
-): boolean {
+): number {
 	const key = match[1]
 	const inline = match[2]
-	if (key === undefined) return false
+	if (key === undefined) return 0
 	const raw = inline ?? (next !== undefined && !next.startsWith("--") ? next : undefined)
-	if (raw !== undefined) {
-		const parsed = parsePositiveInteger(raw)
-		if (parsed !== undefined) {
-			if (key === "chapter") result.chapter = parsed
-			else result.chapters = parsed
-		}
-	}
-	return inline === undefined && raw !== undefined
-}
-
-function parsePositiveInteger(value: string): number | undefined {
-	if (!/^\d+$/.test(value)) return undefined
-	const parsed = Number.parseInt(value, 10)
-	return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined
+	if (raw === undefined) return 0
+	if (!/^\d+$/.test(raw)) return inline === undefined ? 1 : 0
+	const parsed = Number.parseInt(raw, 10)
+	if (!Number.isInteger(parsed) || parsed <= 0) return inline === undefined ? 1 : 0
+	if (key === "chapter") result.chapter = parsed
+	else result.chapters = parsed
+	return inline === undefined ? 1 : 0
 }
 
 export async function handleNovelBeats(
@@ -71,26 +58,18 @@ export async function handleNovelBeats(
 	injection?: EditorInjection,
 	options: { chapter?: number; chapters?: number; language?: Language } = {},
 ): Promise<void> {
-	const lang = resolveLanguage(ctx, { flag: options.language, cwd: ctx.cwd })
-	const novelRepo = resolveNovelRepo(ctx.cwd)
-	ctx.ui.notify(
-		lang === "zh"
-			? `小说仓库：${novelRepo.path}（来源：${novelRepo.source}）`
-			: `Novel repo: ${novelRepo.path} (source: ${novelRepo.source})`,
-		"info",
+	await runStageCommand(
+		ctx,
+		{ language: options.language },
+		(lang) =>
+			runNovelBeats(ctx, {
+				chapter: options.chapter,
+				chapters: options.chapters,
+				language: lang,
+				injection,
+			}),
+		(result, lang) => notifyRunResult(ctx, result, lang),
 	)
-
-	try {
-		const result = await runNovelBeats(ctx, {
-			chapter: options.chapter,
-			chapters: options.chapters,
-			language: lang,
-			injection,
-		})
-		notifyRunResult(ctx, result, lang)
-	} catch (err) {
-		ctx.ui.notify((err as Error).message, "error")
-	}
 }
 
 function notifyRunResult(
@@ -98,21 +77,6 @@ function notifyRunResult(
 	result: BeatsRunResult,
 	lang: Language,
 ): void {
-	for (const artifact of result.artifacts) {
-		const rolledBack = artifact.outcome === "rolled-back"
-		ctx.ui.notify(
-			lang === "zh"
-				? `拍表：${artifact.outcome} — ${artifact.artifact}`
-				: `Beats: ${artifact.outcome} — ${artifact.artifact}`,
-			rolledBack ? "warning" : "info",
-		)
-	}
-	if (result.status === "rolled-back") {
-		ctx.ui.notify(
-			lang === "zh"
-				? "门禁回滚——本次拍表运行已停止（rolled-back）。"
-				: "Gate rolled back — beats run stopped (rolled-back).",
-			"warning",
-		)
-	}
+	reportArtifacts(ctx, lang, { en: "Beats", zh: "拍表" }, result.artifacts)
+	if (result.status === "rolled-back") reportRollback(ctx, lang, "beats")
 }

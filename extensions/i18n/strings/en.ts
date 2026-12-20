@@ -20,14 +20,14 @@ export const TOOL_STRINGS_EN: Readonly<Record<string, ToolStrings>> = {
 	wiki_search: {
 		label: "Wiki Search",
 		description:
-			"Search the reference corpus (story_lines, character_templates, scene_templates, writing_patterns, prompts) for templates thematically aligned with a query. Returns FTS5 candidates and an LLM-reranked top-N with rationale.",
+			"Search the reference corpus (story_lines, character_templates, scene_templates, writing_patterns, prompts) for templates thematically aligned with a query. Returns locally ranked FTS5 + embedding candidates and a top-N with rationale; pass rerank=true for an optional LLM rerank.",
 		promptSnippet: "Look up matching reference templates from the LLM wiki.",
 		promptGuidelines: [
 			"Use wiki_search when a planner/critic needs thematically aligned reference templates for a chapter or character concept.",
 			"Always set query to a single sentence describing the chapter plan, character concept, or scene intent.",
 			"Top N defaults to 5; raise it (max 20) for broader coverage, lower it for tight top picks.",
 			"Tables default to all 5; restrict to one table when you have a narrow question (e.g., only character_templates).",
-			"Pass rerank=false only when you want pure FTS5 BM25 results without the LLM call.",
+			"Ranking is local by default (no LLM call); pass rerank=true only when thematic LLM reranking is worth the extra latency.",
 		],
 	},
 	lookup_wst_prompt: {

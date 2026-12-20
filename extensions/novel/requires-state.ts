@@ -1,18 +1,11 @@
 /**
- * Per-route `requires_state` enforcement. ADR-0004 / route.yaml
- * declares strings like `chapters.next_unapproved`. This module
- * evaluates them against the novel repo.
- *
- * If any `requires_state` is unsatisfied, the LLM-driven dispatch
- * gets a clear "missing preconditions" message; the deterministic
- * fallback (slash command in -p mode) emits a notification.
+ * Per-route `requires_state` enforcement (ADR-0004 / route.yaml).
  */
 
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import * as yaml from "js-yaml"
 import { validateTemplateRefs } from "../wiki/context.ts"
-import { readCharacterBeliefs } from "./continuity.ts"
 
 export interface RequiresStateCheck {
 	readonly requirement: string
@@ -38,214 +31,139 @@ export function checkRequiresState(
 	novelRepo: string,
 	requirements: readonly string[],
 ): RequiresStateReport {
-	const checks: RequiresStateCheck[] = []
-	for (const req of requirements) {
+	const checks = requirements.map((req) => {
 		const checker = CHECKERS[req]
-		if (!checker) {
-			checks.push({
-				requirement: req,
-				satisfied: false,
-				reason: `unknown requirement: "${req}" (not registered in requires-state.ts)`,
-			})
-			continue
-		}
-		checks.push(checker(novelRepo))
-	}
-	const failed = checks.filter((c) => !c.satisfied)
-	return {
-		satisfied: failed.length === 0,
-		checks,
-		failed,
-	}
+		return checker
+			? checker(novelRepo)
+			: {
+					requirement: req,
+					satisfied: false,
+					reason: `unknown requirement: "${req}" (not registered in requires-state.ts)`,
+				}
+	})
+	const failed = checks.filter((check) => !check.satisfied)
+	return { satisfied: failed.length === 0, checks, failed }
 }
 
-const CHAPTERS_DIR = "chapters"
-const STATUSES = ["approved", "canonized", "drafted"] as const
+type ChapterStatus = "approved" | "canonized" | "drafted"
 
-type ChapterStatus = (typeof STATUSES)[number]
+function check(requirement: string, satisfied: boolean, reason: string): RequiresStateCheck {
+	return { requirement, satisfied, reason }
+}
+
+function chapterFiles(novelRepo: string): readonly { file: string; raw: string }[] {
+	const dir = join(novelRepo, "chapters")
+	if (!existsSync(dir)) return []
+	return readdirSync(dir)
+		.filter((file) => file.endsWith(".md"))
+		.map((file) => ({ file, raw: readFileSync(join(dir, file), "utf8") }))
+}
+
+function readFrontmatter(content: string): string | null {
+	return /^---\r?\n([\s\S]*?)\r?\n---/.exec(content)?.[1] ?? null
+}
 
 function readChapterStatus(frontmatter: string): ChapterStatus | null {
 	for (const line of frontmatter.split("\n")) {
 		const colon = line.indexOf(":")
-		if (colon === -1) continue
-		const key = line.slice(0, colon).trim()
-		if (key !== "status") continue
+		if (colon === -1 || line.slice(0, colon).trim() !== "status") continue
 		const value = line.slice(colon + 1).trim()
-		if (value === "approved" || value === "canonized" || value === "drafted") {
-			return value
-		}
-		return null
+		return value === "approved" || value === "canonized" || value === "drafted" ? value : null
 	}
 	return null
 }
 
-function readFrontmatter(content: string): string | null {
-	const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content)
-	if (!m || m[1] === undefined) return null
-	return m[1]
-}
-
-function findChapterFiles(novelRepo: string): readonly string[] {
-	const dir = join(novelRepo, CHAPTERS_DIR)
-	if (!existsSync(dir)) return []
-	return readdirSync(dir).filter((f) => f.endsWith(".md"))
+function extractPlanFromFrontmatter(frontmatter: string): Record<string, unknown> | null {
+	try {
+		const parsed: unknown = yaml.load(frontmatter)
+		if (typeof parsed !== "object" || parsed === null) return null
+		const plan = (parsed as Record<string, unknown>).plan
+		return typeof plan === "object" && plan !== null ? (plan as Record<string, unknown>) : null
+	} catch {
+		return null
+	}
 }
 
 function checkChaptersPlanTemplateRefs(novelRepo: string): RequiresStateCheck {
-	const files = findChapterFiles(novelRepo)
-	for (const file of files) {
-		const path = join(novelRepo, CHAPTERS_DIR, file)
-		const raw = readFileSync(path, "utf8")
+	const requirement = "chapters.plan_template_refs"
+	for (const { file, raw } of chapterFiles(novelRepo)) {
 		const fm = readFrontmatter(raw)
 		if (fm === null) continue
 		const status = readChapterStatus(fm)
 		if (status === "approved" || status === "canonized") continue
 		const plan = extractPlanFromFrontmatter(fm)
 		if (plan === null || Object.keys(plan).length === 0) {
-			return {
-				requirement: "chapters.plan_template_refs",
-				satisfied: true,
-				reason: `${file} has no plan yet — Planner enforces template_refs at creation (Q22)`,
-			}
+			return check(
+				requirement,
+				true,
+				`${file} has no plan yet — Planner enforces template_refs at creation (Q22)`,
+			)
 		}
-		const check = validateTemplateRefs(plan)
-		return {
-			requirement: "chapters.plan_template_refs",
-			satisfied: check.valid,
-			reason: `${file}: ${check.reason}`,
-		}
+		const result = validateTemplateRefs(plan)
+		return check(requirement, result.valid, `${file}: ${result.reason}`)
 	}
-	return {
-		requirement: "chapters.plan_template_refs",
-		satisfied: true,
-		reason: "no writable chapter found — nothing to validate",
-	}
-}
-
-function extractPlanFromFrontmatter(fm: string): Record<string, unknown> | null {
-	try {
-		const parsed = yaml.load(fm)
-		if (typeof parsed !== "object" || parsed === null) return null
-		const plan = (parsed as Record<string, unknown>).plan
-		if (typeof plan !== "object" || plan === null) return null
-		return plan as Record<string, unknown>
-	} catch {
-		return null
-	}
+	return check(requirement, true, "no writable chapter found — nothing to validate")
 }
 
 function checkChaptersNextUnapproved(novelRepo: string): RequiresStateCheck {
-	const files = findChapterFiles(novelRepo)
-	for (const file of files) {
-		const path = join(novelRepo, CHAPTERS_DIR, file)
-		const raw = readFileSync(path, "utf8")
+	const requirement = "chapters.next_unapproved"
+	for (const { file, raw } of chapterFiles(novelRepo)) {
 		const fm = readFrontmatter(raw)
 		if (fm === null) continue
 		const status = readChapterStatus(fm)
-		if (status === null) {
-			return {
-				requirement: "chapters.next_unapproved",
-				satisfied: true,
-				reason: `${file} has no status set yet — ready to write`,
-			}
-		}
-		if (status !== "approved" && status !== "canonized") {
-			return {
-				requirement: "chapters.next_unapproved",
-				satisfied: true,
-				reason: `chapter ${file} is in status=${status}, available to write`,
-			}
+		if (status === null || (status !== "approved" && status !== "canonized")) {
+			return check(
+				requirement,
+				true,
+				status === null
+					? `${file} has no status set yet — ready to write`
+					: `chapter ${file} is in status=${status}, available to write`,
+			)
 		}
 	}
-	return {
-		requirement: "chapters.next_unapproved",
-		satisfied: false,
-		reason: "all chapters are approved or canonized — nothing to write",
-	}
+	return check(requirement, false, "all chapters are approved or canonized — nothing to write")
 }
 
 function checkChaptersDraftedOrApproved(novelRepo: string): RequiresStateCheck {
-	const files = findChapterFiles(novelRepo)
-	for (const file of files) {
-		const path = join(novelRepo, CHAPTERS_DIR, file)
-		const raw = readFileSync(path, "utf8")
+	const requirement = "chapters.drafted_or_approved"
+	for (const { file, raw } of chapterFiles(novelRepo)) {
 		const fm = readFrontmatter(raw)
 		if (fm === null) continue
 		const status = readChapterStatus(fm)
 		if (status === "drafted" || status === "approved") {
-			return {
-				requirement: "chapters.drafted_or_approved",
-				satisfied: true,
-				reason: `chapter ${file} is status=${status}`,
-			}
+			return check(requirement, true, `chapter ${file} is status=${status}`)
 		}
 	}
-	return {
-		requirement: "chapters.drafted_or_approved",
-		satisfied: false,
-		reason: "no chapter in status=drafted or status=approved",
-	}
+	return check(requirement, false, "no chapter in status=drafted or status=approved")
 }
 
 function checkChaptersReviewed(novelRepo: string): RequiresStateCheck {
-	const dir = join(novelRepo, CHAPTERS_DIR)
-	if (!existsSync(dir)) {
-		return {
-			requirement: "chapters.reviewed",
-			satisfied: false,
-			reason: "no chapters directory",
+	const requirement = "chapters.reviewed"
+	const dir = join(novelRepo, "chapters")
+	if (!existsSync(dir)) return check(requirement, false, "no chapters directory")
+	for (const { file, raw } of chapterFiles(novelRepo)) {
+		if (raw.includes("review:") && raw.includes("reviewedAt")) {
+			return check(requirement, true, `chapter ${file} has a review: frontmatter`)
 		}
 	}
-	for (const file of readdirSync(dir)) {
-		if (!file.endsWith(".md")) continue
-		const path = join(dir, file)
-		const raw = readFileSync(path, "utf8")
-		if (!raw.includes("review:")) continue
-		if (!raw.includes("reviewedAt")) continue
-		return {
-			requirement: "chapters.reviewed",
-			satisfied: true,
-			reason: `chapter ${file} has a review: frontmatter`,
-		}
-	}
-	return {
-		requirement: "chapters.reviewed",
-		satisfied: false,
-		reason: "no chapter has a review: frontmatter field",
-	}
+	return check(requirement, false, "no chapter has a review: frontmatter field")
 }
 
 function checkWorkflowPendingApproval(novelRepo: string): RequiresStateCheck {
+	const requirement = "workflow.pending_approval"
 	const dir = join(novelRepo, "state", "canon-changes")
-	if (!existsSync(dir)) {
-		return {
-			requirement: "workflow.pending_approval",
-			satisfied: false,
-			reason: "no canon-changes directory",
-		}
-	}
+	if (!existsSync(dir)) return check(requirement, false, "no canon-changes directory")
 	for (const file of readdirSync(dir)) {
 		if (!file.endsWith(".draft")) continue
 		try {
-			const raw = readFileSync(join(dir, file), "utf8")
-			const parsed: unknown = yaml.load(raw)
+			const parsed: unknown = yaml.load(readFileSync(join(dir, file), "utf8"))
 			if (typeof parsed === "object" && parsed !== null) {
-				const obj = parsed as { status?: unknown }
-				if (obj.status === "validated" || obj.status === "draft") {
-					return {
-						requirement: "workflow.pending_approval",
-						satisfied: true,
-						reason: `pending draft ${file}`,
-					}
+				const status = (parsed as { status?: unknown }).status
+				if (status === "validated" || status === "draft") {
+					return check(requirement, true, `pending draft ${file}`)
 				}
 			}
 		} catch {}
 	}
-	return {
-		requirement: "workflow.pending_approval",
-		satisfied: false,
-		reason: "no pending canon-changes drafts awaiting approval",
-	}
+	return check(requirement, false, "no pending canon-changes drafts awaiting approval")
 }
-
-void readCharacterBeliefs

@@ -1,7 +1,7 @@
 # pi-novel-scribe
 
 > **Pi extension for autonomous long-form novel writing.**
-> Status: **v0.1 through v0.5 milestones complete** (15 implementation phases + v0.5 upstream authoring stages, **601/601 tests passing**). v0.5 ships `/novel bible`, `/novel outline`, `/novel beats`, `/novel choices`, `lookup_wst_prompt`, rolling recap, and two-layer prompt evals ([ADR-0014](docs/adr/0014-upstream-authoring-stages.md)).
+> Status: **v0.1 through v0.5 milestones complete** (15 implementation phases + v0.5 upstream authoring stages, **623/623 tests passing**). v0.5 ships `/novel bible`, `/novel outline`, `/novel beats`, `/novel choices`, `lookup_wst_prompt`, rolling recap, and two-layer prompt evals ([ADR-0014](docs/adr/0014-upstream-authoring-stages.md)).
 
 A TypeScript [pi](https://pi.dev/) extension that orchestrates five agents
 (Director, Planner, Writer, Critic, Continuity) for novel writing. The
@@ -18,7 +18,7 @@ v0.1 ships the full vertical — substrate, agents, schemas, workflow engine, an
 - **Workflow engine** — 13-edge transition graph, `requires_state` gate (block deterministic dispatch before the LLM tool loop), `canon_approve` tool wired to the editor gate, resume-on-exit scan on `session_start`.
 - **Slash command** — `/novel write` opens the next chapter in `$VISUAL` → `$EDITOR` → platform default. Save = approve, no-save = rollback.
 - **Phase 7 tmux UI** — `extensions/tmux/widget.ts` registers a custom widget that surfaces resumable chapters, active story lines, and pending canon drafts. Works in plain pi (no tmux required); tmux layout snippet is opt-in via `docs/phase-7/`.
-- **Phase 8 LLM Wiki** — `extensions/wiki/` + `extensions/tools/wiki-search.ts` exposes a `wiki_search` tool that consults the wst NovelScribe reference corpus (story_lines / character_templates / scene_templates / writing_patterns / prompts). FTS5 BM25 candidates → one LLM rerank call → top 5 picks with rationale. `wikiDbPath` in `.pi/settings.json` overrides the snapshot default. Per [ADR-0006](docs/adr/0006-llm-wiki.md).
+- **Phase 8 LLM Wiki** — `extensions/wiki/` + `extensions/tools/wiki-search.ts` exposes a `wiki_search` tool that consults the wst NovelScribe reference corpus (story_lines / character_templates / scene_templates / writing_patterns / prompts). FTS5 BM25 + embedding candidates → top 5 picks with rationale; local ranking is the default, LLM rerank is opt-in via `rerank: true` ([ADR-0015](docs/adr/0015-local-first-wiki-ranking-and-caches.md)). `wikiDbPath` in `.pi/settings.json` overrides the snapshot default. Per [ADR-0006](docs/adr/0006-llm-wiki.md).
 - **Phase 9 Multilingual (en + zh)** — `extensions/i18n/` + `prompts/zh/*.md` localize tool descriptions, prompt snippets, status display, and error messages; override chain = command flag > chapter frontmatter > settings > auto-detect > fallback; `/novel write --lang=zh`. Per [ADR-0007](docs/adr/0007-multilingual.md).
 - **Phase 10 Wiki-first context** — every context packet (Writer / Planner / Critic) deterministically derives a wiki query and injects `wikiReferences` into the LLM prompt; session-scoped rerank cache + budget cap (no novel-repo writes); `Scene.template_refs` are mandatory on plans unless explicitly exempt (Q22, gated by `requires_state`); Critic issues gain an optional `pattern_ref` grounding them in `writing_patterns`. Degrades to `null + warning` when wiki is unavailable — never blocks writing. Per [ADR-0008](docs/adr/0008-wiki-first-context.md).
 - **Phase 11 Multi-chapter planning** — `/novel plan --chapters=N` (1–8) batches N successive plan writes into one LLM call; per-block Q22 `template_refs` validation isolates failures (N-1 plans written, failed files untouched); wiki packet computed once for the batch. Per [ADR-0009](docs/adr/0009-multi-chapter-planning.md).
@@ -81,7 +81,7 @@ prompts/
   stages/<stage>.md + zh/stages/ four upstream stage prompts (bible, outline, beats, choices)
 scripts/prompt-eval.ts           structural + judge prompt eval runner
 evals/                           cases, envelope snapshots, report.yaml
-tests/                           58 vitest spec files (601 tests)
+tests/                           58 vitest spec files (623 tests)
 ```
 
 ## Design docs
@@ -94,7 +94,7 @@ tests/                           58 vitest spec files (601 tests)
 | [pi-novel-architecture-review.md](pi-novel-architecture-review.md) | Original spec (v0.4 with Update Log)                                                                                                                             |
 | [AGENTS.md](AGENTS.md)                                             | Project guide for agent tools (conventions, rules)                                                                                                               |
 | [docs/README.md](docs/README.md)                                   | Project-wide doc index                                                                                                                                           |
-| [docs/adr/](docs/adr/)                                             | Architecture Decision Records (14 accepted; ADR-0008 amends ADR-0006 §6; ADR-0009 + 0010 cover v0.2; ADR-0012 covers v0.3 Q28–Q32; ADR-0013 covers v0.4 Q33–Q38; ADR-0014 covers v0.5 Q39–Q45) |
+| [docs/adr/](docs/adr/)                                             | Architecture Decision Records (15 accepted; ADR-0008 amends ADR-0006 §6; ADR-0009 + 0010 cover v0.2; ADR-0012 covers v0.3 Q28–Q32; ADR-0013 covers v0.4 Q33–Q38; ADR-0014 covers v0.5 Q39–Q45; ADR-0015 covers Q46–Q47) |
 | [docs/phase-7/README.md](docs/phase-7/README.md)                   | tmux UI stance + opt-in layout                                                                                                                                   |
 
 ## License

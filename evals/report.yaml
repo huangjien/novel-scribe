@@ -1,27 +1,27 @@
 schema: prompt-evals-report/1
 cases:
-  - case: canon-check
-    agent: continuity
+  - agent: continuity
+    case: canon-check
     prompt_hash: sha256:ae3684df0f909dd6faf969f4070dd53d7a5eb1d518947542feac34983554c632
     structural: pass
     judged: skipped
-  - case: chapter-review
-    agent: critic
+  - agent: critic
+    case: chapter-review
     prompt_hash: sha256:a7737cfdfd7bdedce8acc56f097217c798fdf8bf78fb509daf3ea4df1009f9e8
     structural: pass
     judged: skipped
-  - case: routing-write-intent
-    agent: director
+  - agent: director
+    case: routing-write-intent
     prompt_hash: sha256:fffec40578a40bd5c6e025ff9b911cc2d3a416bbc4ee009addf831dc9e827d06
     structural: pass
     judged: skipped
-  - case: snowflake-outline
-    agent: planner
+  - agent: planner
+    case: snowflake-outline
     prompt_hash: sha256:1fb8324d9769490905c7a907632504e9906e984cdee634f6417a62bb0e0656d2
     structural: pass
     judged: skipped
-  - case: opening-draft
-    agent: writer
+  - agent: writer
+    case: opening-draft
     prompt_hash: sha256:17343043d46c904a591b2e0d789f2e4190c7c04801871ca546ba501213a1fe39
     structural: pass
     judged: skipped

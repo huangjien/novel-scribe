@@ -1,15 +1,18 @@
 /**
  * `/novel bible` command handler. Per design §4.1 / ADR-0014.
- *
- * Parses `--world` / `--politics` / `--characters` and `--lang=en|zh`,
- * runs the story-bible stages, and reports each gated artifact outcome.
  */
 
 import type { ExtensionCommandContext } from "@earendil-works/pi-coding-agent"
 import type { EditorInjection } from "../editor/open.ts"
-import { type Language, resolveLanguage } from "../i18n/index.ts"
+import type { Language } from "../i18n/index.ts"
 import { type BibleRunResult, type BibleStageName, runNovelBible } from "../stages/bible.ts"
-import { resolveNovelRepo } from "../state/path-resolver.ts"
+import {
+	readLangFlag,
+	reportArtifacts,
+	reportRollback,
+	runStageCommand,
+	tokenizeArgs,
+} from "./common.ts"
 
 const STAGE_ORDER: readonly BibleStageName[] = ["world", "politics", "characters"]
 
@@ -19,23 +22,16 @@ export interface BibleArgs {
 }
 
 export function parseBibleArgs(args: string): BibleArgs {
-	const tokens = args
-		.trim()
-		.split(/\s+/)
-		.filter((token) => token.length > 0)
+	const tokens = tokenizeArgs(args)
 	const chosen = new Set<BibleStageName>()
-	let language: Language | undefined
 	for (const token of tokens) {
 		if (token === "--world" || token === "--politics" || token === "--characters") {
 			chosen.add(token.slice(2) as BibleStageName)
-		} else if (token.startsWith("--lang=")) {
-			const value = token.slice("--lang=".length)
-			if (value === "en" || value === "zh") language = value
 		}
 	}
 	const stages = chosen.size > 0 ? STAGE_ORDER.filter((stage) => chosen.has(stage)) : STAGE_ORDER
-	if (language) return { stages, language }
-	return { stages }
+	const language = readLangFlag(tokens)
+	return language ? { stages, language } : { stages }
 }
 
 export async function handleNovelBible(
@@ -43,25 +39,12 @@ export async function handleNovelBible(
 	injection?: EditorInjection,
 	options: { stages?: readonly BibleStageName[]; language?: Language } = {},
 ): Promise<void> {
-	const lang = resolveLanguage(ctx, { flag: options.language, cwd: ctx.cwd })
-	const novelRepo = resolveNovelRepo(ctx.cwd)
-	ctx.ui.notify(
-		lang === "zh"
-			? `小说仓库：${novelRepo.path}（来源：${novelRepo.source}）`
-			: `Novel repo: ${novelRepo.path} (source: ${novelRepo.source})`,
-		"info",
+	await runStageCommand(
+		ctx,
+		{ language: options.language },
+		(lang) => runNovelBible(ctx, { stages: options.stages, language: lang, injection }),
+		(result, lang) => notifyRunResult(ctx, result, lang),
 	)
-
-	try {
-		const result = await runNovelBible(ctx, {
-			stages: options.stages,
-			language: lang,
-			injection,
-		})
-		notifyRunResult(ctx, result, lang)
-	} catch (err) {
-		ctx.ui.notify((err as Error).message, "error")
-	}
 }
 
 function notifyRunResult(
@@ -69,40 +52,21 @@ function notifyRunResult(
 	result: BibleRunResult,
 	lang: Language,
 ): void {
-	for (const stageOutcome of result.stages) {
-		notifyStageOutcome(ctx, stageOutcome, lang)
-	}
-	if (result.worldTruth) {
-		const rolledBack = result.worldTruth.outcome === "rolled-back"
-		ctx.ui.notify(
-			lang === "zh"
-				? `世界真相：${result.worldTruth.outcome} — ${result.worldTruth.artifact}`
-				: `World truth: ${result.worldTruth.outcome} — ${result.worldTruth.artifact}`,
-			rolledBack ? "warning" : "info",
+	for (const outcome of result.stages) {
+		reportArtifacts(
+			ctx,
+			lang,
+			{ en: `Bible ${outcome.stage}`, zh: `圣经阶段 ${outcome.stage}` },
+			outcome.artifacts,
 		)
+		if (outcome.status === "rolled-back") reportRollback(ctx, lang, "bible")
 	}
-}
-
-function notifyStageOutcome(
-	ctx: ExtensionCommandContext,
-	stageOutcome: BibleRunResult["stages"][number],
-	lang: Language,
-): void {
-	for (const artifact of stageOutcome.artifacts) {
-		const rolledBack = artifact.outcome === "rolled-back"
-		ctx.ui.notify(
-			lang === "zh"
-				? `圣经阶段 ${stageOutcome.stage}：${artifact.outcome} — ${artifact.artifact}`
-				: `Bible ${stageOutcome.stage}: ${artifact.outcome} — ${artifact.artifact}`,
-			rolledBack ? "warning" : "info",
-		)
-	}
-	if (stageOutcome.status === "rolled-back") {
-		ctx.ui.notify(
-			lang === "zh"
-				? "门禁回滚——本次圣经运行已停止（rolled-back）。"
-				: "Gate rolled back — bible run stopped (rolled-back).",
-			"warning",
-		)
-	}
+	if (!result.worldTruth) return
+	const rolledBack = result.worldTruth.outcome === "rolled-back"
+	ctx.ui.notify(
+		lang === "zh"
+			? `世界真相：${result.worldTruth.outcome} — ${result.worldTruth.artifact}`
+			: `World truth: ${result.worldTruth.outcome} — ${result.worldTruth.artifact}`,
+		rolledBack ? "warning" : "info",
+	)
 }

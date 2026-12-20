@@ -1,16 +1,9 @@
 /**
- * Continuity — canonical consistency primitives. Per Q3 worldview:
- *   - Reader knowledge is pure derivation from approved prose.
- *   - Character knowledge is POV-scene-derived by default, with
- *     authored overrides via `state/character-beliefs.yaml`.
- *   - World truth lives in `state/world-truth.yaml` (authored only).
- *
- * Phase 4 reads-only scope: derive facts from approved chapters +
- * read authored files. Mutations (`canon_propose` writing back) land
- * in Phase 5.
+ * Continuity — canonical consistency primitives. Reader knowledge derives from
+ * approved prose; character knowledge adds authored overrides; world truth is authored.
  */
 
-import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import * as yaml from "js-yaml"
 import { parseFrontmatter } from "../workflow/status.ts"
@@ -61,76 +54,99 @@ export interface ArcStageDivergence {
 	readonly chapter_path: string
 }
 
-// --- Reading helpers ---
-
 const SCENE_RE =
 	/@scene\b[^\n]*?\bid\s*[:=]\s*([-a-zA-Z0-9_]+)[^\n]*?\bpov\s*[:=]\s*([-a-zA-Z0-9_]+)/g
 
-export function parseScenesFromBody(body: string): {
-	readonly id: string
-	readonly pov: string
-}[] {
-	const result: { id: string; pov: string }[] = []
-	const re = new RegExp(SCENE_RE.source, "g")
-	for (const match of body.matchAll(re)) {
-		const id = match[1]
-		const pov = match[2]
-		if (id === undefined || pov === undefined) continue
-		result.push({ id, pov })
+export function parseScenesFromBody(body: string): { readonly id: string; readonly pov: string }[] {
+	return [...body.matchAll(new RegExp(SCENE_RE.source, "g"))].flatMap((match) =>
+		match[1] !== undefined && match[2] !== undefined ? [{ id: match[1], pov: match[2] }] : [],
+	)
+}
+
+interface CachedFile {
+	readonly mtimeMs: number
+	readonly size: number
+	readonly text: string
+}
+
+const fileCache = new Map<string, CachedFile>()
+
+function readCached(path: string): CachedFile | null {
+	let stats: { mtimeMs: number; size: number }
+	try {
+		stats = statSync(path)
+	} catch {
+		return null
 	}
-	return result
+	const cached = fileCache.get(path)
+	if (cached && cached.mtimeMs === stats.mtimeMs && cached.size === stats.size) return cached
+	let text: string
+	try {
+		text = readFileSync(path, "utf8")
+	} catch {
+		return null
+	}
+	const entry = { mtimeMs: stats.mtimeMs, size: stats.size, text }
+	fileCache.set(path, entry)
+	return entry
+}
+
+function chapterEntries(novelRepo: string): readonly { path: string; text: string }[] {
+	const dir = join(novelRepo, "chapters")
+	if (!existsSync(dir)) return []
+	return readdirSync(dir)
+		.filter((file) => file.endsWith(".md"))
+		.sort()
+		.flatMap((file) => {
+			const path = join(dir, file)
+			const cached = readCached(path)
+			return cached ? [{ path, text: cached.text }] : []
+		})
 }
 
 export function listApprovedChapters(novelRepo: string): ChapterContent[] {
-	const chaptersDir = join(novelRepo, "chapters")
-	if (!existsSync(chaptersDir)) return []
-	const files = readdirSync(chaptersDir)
-		.filter((f) => f.endsWith(".md"))
-		.sort()
-	const out: ChapterContent[] = []
-	for (const file of files) {
-		const path = join(chaptersDir, file)
-		const raw = readFileSync(path, "utf8")
-		const { frontmatter, body } = parseFrontmatter(raw)
-		const status = typeof frontmatter.status === "string" ? (frontmatter.status as string) : null
-		if (status !== "approved" && status !== "canonized") continue
+	return chapterEntries(novelRepo).flatMap(({ path, text }) => {
+		const { frontmatter, body } = parseFrontmatter(text)
+		const status = typeof frontmatter.status === "string" ? frontmatter.status : null
+		if (status !== "approved" && status !== "canonized") return []
 		const scenes = parseScenesFromBody(body)
-		out.push({
-			chapterPath: path,
-			chapterNumber:
-				typeof frontmatter.chapter === "number" ? (frontmatter.chapter as number) : null,
-			status,
-			language: typeof frontmatter.language === "string" ? (frontmatter.language as string) : null,
-			body,
-			sceneIds: scenes.map((s) => s.id),
-		})
+		return [
+			{
+				chapterPath: path,
+				chapterNumber: typeof frontmatter.chapter === "number" ? frontmatter.chapter : null,
+				status,
+				language: typeof frontmatter.language === "string" ? frontmatter.language : null,
+				body,
+				sceneIds: scenes.map((scene) => scene.id),
+			},
+		]
+	})
+}
+
+function readYamlObject(path: string): Record<string, unknown> | null {
+	const cached = existsSync(path) ? readCached(path) : null
+	if (!cached) return null
+	try {
+		const parsed: unknown = yaml.load(cached.text)
+		return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+			? (parsed as Record<string, unknown>)
+			: null
+	} catch {
+		return null
 	}
-	return out
 }
 
 export function readCharacterBeliefs(novelRepo: string): CharacterBeliefsFile {
-	const path = join(novelRepo, "state", "character-beliefs.yaml")
-	if (!existsSync(path)) return { characters: {} }
-	let parsed: unknown
-	try {
-		parsed = yaml.load(readFileSync(path, "utf8"))
-	} catch {
-		return { characters: {} }
-	}
-	if (typeof parsed !== "object" || parsed === null) {
-		return { characters: {} }
-	}
-	const raw = parsed as { characters?: unknown }
-	if (typeof raw.characters !== "object" || raw.characters === null) {
-		return { characters: {} }
-	}
+	const raw = readYamlObject(join(novelRepo, "state", "character-beliefs.yaml"))
+	const source = raw?.characters
+	if (typeof source !== "object" || source === null) return { characters: {} }
 	const characters: Record<string, CharacterBeliefProfile> = {}
-	for (const [name, profile] of Object.entries(raw.characters as Record<string, unknown>)) {
+	for (const [name, profile] of Object.entries(source as Record<string, unknown>)) {
 		if (typeof profile !== "object" || profile === null) continue
-		const p = profile as { believes?: unknown; authored_overrides?: unknown }
+		const value = profile as { believes?: unknown; authored_overrides?: unknown }
 		characters[name] = {
-			believes: stringArray(p.believes),
-			authored_overrides: stringArray(p.authored_overrides),
+			believes: stringArray(value.believes),
+			authored_overrides: stringArray(value.authored_overrides),
 		}
 	}
 	return { characters }
@@ -141,52 +157,25 @@ export function readCharacterArcs(novelRepo: string): Record<string, CharacterAr
 	if (!existsSync(dir)) return {}
 	const out: Record<string, CharacterArc> = {}
 	for (const name of readdirSync(dir).sort()) {
-		const arc = parseArcFile(join(dir, name, "arc.yaml"), name)
-		if (arc) out[name] = arc
+		const raw = readYamlObject(join(dir, name, "arc.yaml"))
+		if (!raw || typeof raw.stage !== "string" || raw.stage.trim().length === 0) continue
+		out[name] = {
+			character_id: typeof raw.character_id === "string" ? raw.character_id : name,
+			stage: raw.stage,
+			current: typeof raw.current === "string" ? raw.current : null,
+			start: typeof raw.start === "string" ? raw.start : null,
+			end: typeof raw.end === "string" ? raw.end : null,
+			beats: stringArray(raw.beats),
+		}
 	}
 	return out
 }
 
-function parseArcFile(path: string, name: string): CharacterArc | null {
-	if (!existsSync(path)) return null
-	let parsed: unknown
-	try {
-		parsed = yaml.load(readFileSync(path, "utf8"))
-	} catch {
-		return null
-	}
-	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null
-	const raw = parsed as Record<string, unknown>
-	if (typeof raw.stage !== "string" || raw.stage.trim().length === 0) return null
-	return {
-		character_id: typeof raw.character_id === "string" ? raw.character_id : name,
-		stage: raw.stage,
-		current: typeof raw.current === "string" ? raw.current : null,
-		start: typeof raw.start === "string" ? raw.start : null,
-		end: typeof raw.end === "string" ? raw.end : null,
-		beats: stringArray(raw.beats),
-	}
-}
-
 export function readWorldTruth(novelRepo: string): WorldTruthFile {
-	const path = join(novelRepo, "state", "world-truth.yaml")
-	if (!existsSync(path)) return { truths: [] }
-	let parsed: unknown
-	try {
-		parsed = yaml.load(readFileSync(path, "utf8"))
-	} catch {
-		return { truths: [] }
-	}
-	if (typeof parsed !== "object" || parsed === null) {
-		return { truths: [] }
-	}
-	const raw = parsed as { truths?: unknown }
-	return { truths: stringArray(raw.truths) }
+	const raw = readYamlObject(join(novelRepo, "state", "world-truth.yaml"))
+	return { truths: stringArray(raw?.truths) }
 }
 
-// --- Derivation ---
-
-/** All fact IDs the reader knows after reading up through `chapterIndex` (inclusive). */
 export function deriveReaderKnowledgeAt(novelRepo: string, chapterIndex: number): string[] {
 	const facts = new Set<string>()
 	for (const chapter of listApprovedChapters(novelRepo)) {
@@ -197,103 +186,86 @@ export function deriveReaderKnowledgeAt(novelRepo: string, chapterIndex: number)
 	return [...facts]
 }
 
-/** Fact IDs that `character` has POV-witnessed up through `chapterIndex` (inclusive). */
 export function deriveCharacterKnowledgeAt(
 	novelRepo: string,
 	chapterIndex: number,
 	character: string,
 ): string[] {
-	const facts = new Set<string>()
-	for (const chapter of listApprovedChapters(novelRepo)) {
-		if (chapter.chapterNumber === null) continue
-		if (chapter.chapterNumber > chapterIndex) break
-		const scenes = parseScenesFromBody(chapter.body)
-		for (const scene of scenes) {
-			if (scene.pov === character) facts.add(scene.id)
-		}
-	}
-	return [...facts]
+	const facts = collectDerivedByCharacter(novelRepo, chapterIndex).get(character)
+	return facts ? [...facts] : []
 }
 
-/** Find authored beliefs with no derivation evidence, or derived scenes with no authored belief. */
+function collectDerivedByCharacter(
+	novelRepo: string,
+	chapterIndex: number,
+): Map<string, Set<string>> {
+	const map = new Map<string, Set<string>>()
+	for (const chapter of listApprovedChapters(novelRepo)) {
+		if (chapter.chapterNumber === null || chapter.chapterNumber > chapterIndex) continue
+		for (const scene of parseScenesFromBody(chapter.body)) {
+			const set = map.get(scene.pov) ?? new Set<string>()
+			set.add(scene.id)
+			map.set(scene.pov, set)
+		}
+	}
+	return map
+}
+
 export function findDivergences(
 	novelRepo: string,
 	chapterIndex: number = Number.POSITIVE_INFINITY,
 ): DivergenceReport[] {
-	const authored = readCharacterBeliefs(novelRepo)
-	const out: DivergenceReport[] = []
-	for (const [character, profile] of Object.entries(authored.characters)) {
-		const derived = new Set(deriveCharacterKnowledgeAt(novelRepo, chapterIndex, character))
-		for (const belief of profile.authored_overrides) {
-			if (!derived.has(belief)) {
-				out.push({
-					character,
-					belief,
-					type: "authored-no-derived",
-					at_chapter: chapterIndex,
-				})
-			}
-		}
-	}
-	return out
+	const entries = Object.entries(readCharacterBeliefs(novelRepo).characters)
+	if (entries.length === 0) return []
+	const derived = collectDerivedByCharacter(novelRepo, chapterIndex)
+	return entries.flatMap(([character, profile]) =>
+		profile.authored_overrides
+			.filter((belief) => !derived.get(character)?.has(belief))
+			.map((belief) => ({
+				character,
+				belief,
+				type: "authored-no-derived" as const,
+				at_chapter: chapterIndex,
+			})),
+	)
 }
 
-/**
- * Compare a chapter plan's `character_states` (stage recorded at planning time)
- * against the current `characters/<id>/arc.yaml` stage. Skips approved/canonized
- * chapters: their prose is history; only active plans can be stale.
- */
+function arcDivergencesForChapter(
+	path: string,
+	text: string,
+	arcs: Record<string, CharacterArc>,
+	chapterIndex: number,
+): ArcStageDivergence[] {
+	const { frontmatter } = parseFrontmatter(text)
+	const status = typeof frontmatter.status === "string" ? frontmatter.status : null
+	if (status === "approved" || status === "canonized") return []
+	const chapter =
+		typeof frontmatter.chapter === "number"
+			? frontmatter.chapter
+			: chapterNumberFromFile(path.split(/[\\/]/).pop() ?? "")
+	if (chapter !== null && chapter > chapterIndex) return []
+	const plan = frontmatter.plan
+	if (typeof plan !== "object" || plan === null || Array.isArray(plan)) return []
+	const states = (plan as Record<string, unknown>).character_states
+	if (typeof states !== "object" || states === null || Array.isArray(states)) return []
+	return Object.entries(states as Record<string, unknown>).flatMap(([character, rawStage]) => {
+		if (typeof rawStage !== "string" || rawStage.trim().length === 0) return []
+		const arc = arcs[character]
+		if (!arc || arc.stage === rawStage) return []
+		return [{ character, plan_stage: rawStage, arc_stage: arc.stage, chapter, chapter_path: path }]
+	})
+}
+
 export function findArcStageDivergences(
 	novelRepo: string,
 	chapterIndex: number = Number.POSITIVE_INFINITY,
 ): ArcStageDivergence[] {
 	const arcs = readCharacterArcs(novelRepo)
 	if (Object.keys(arcs).length === 0) return []
-	const chaptersDir = join(novelRepo, "chapters")
-	if (!existsSync(chaptersDir)) return []
-	const out: ArcStageDivergence[] = []
-	const files = readdirSync(chaptersDir)
-		.filter((f) => f.endsWith(".md"))
-		.sort()
-	for (const file of files) {
-		const chapterPath = join(chaptersDir, file)
-		const { frontmatter } = parseFrontmatter(readFileSync(chapterPath, "utf8"))
-		const status = typeof frontmatter.status === "string" ? frontmatter.status : null
-		if (status === "approved" || status === "canonized") continue
-		const chapter =
-			typeof frontmatter.chapter === "number" ? frontmatter.chapter : chapterNumberFromFile(file)
-		if (chapter !== null && chapter > chapterIndex) continue
-		out.push(...arcDivergencesFromPlan(frontmatter.plan, arcs, chapter, chapterPath))
-	}
-	return out
+	return chapterEntries(novelRepo).flatMap(({ path, text }) =>
+		arcDivergencesForChapter(path, text, arcs, chapterIndex),
+	)
 }
-
-function arcDivergencesFromPlan(
-	plan: unknown,
-	arcs: Record<string, CharacterArc>,
-	chapter: number | null,
-	chapterPath: string,
-): ArcStageDivergence[] {
-	if (typeof plan !== "object" || plan === null || Array.isArray(plan)) return []
-	const states = (plan as Record<string, unknown>).character_states
-	if (typeof states !== "object" || states === null || Array.isArray(states)) return []
-	const out: ArcStageDivergence[] = []
-	for (const [character, rawStage] of Object.entries(states as Record<string, unknown>)) {
-		if (typeof rawStage !== "string" || rawStage.trim().length === 0) continue
-		const arc = arcs[character]
-		if (!arc || arc.stage === rawStage) continue
-		out.push({
-			character,
-			plan_stage: rawStage,
-			arc_stage: arc.stage,
-			chapter,
-			chapter_path: chapterPath,
-		})
-	}
-	return out
-}
-
-// --- Internal ---
 
 function chapterNumberFromFile(file: string): number | null {
 	const match = /^(\d+)\.md$/.exec(file)
@@ -303,7 +275,5 @@ function chapterNumberFromFile(file: string): number | null {
 }
 
 function stringArray(value: unknown): string[] {
-	if (value === undefined) return []
-	if (!Array.isArray(value)) return []
-	return value.filter((x): x is string => typeof x === "string")
+	return Array.isArray(value) ? value.filter((x): x is string => typeof x === "string") : []
 }

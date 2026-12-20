@@ -190,6 +190,7 @@ describe("injectWikiReferences (Q21 + Q23)", () => {
 		const injection = await injectWikiReferences(makeCtx(cwd, complete), "confrontation", {
 			tables: ["scene_templates"],
 			topN: 1,
+			rerank: true,
 		})
 		expect(injection.wikiWarning).toBeNull()
 		expect(injection.wikiReferences?.reranked).toBe(true)
@@ -214,22 +215,37 @@ describe("injectWikiReferences (Q21 + Q23)", () => {
 		const first = await injectWikiReferences(ctx, "confrontation", {
 			tables: ["scene_templates"],
 			topN: 1,
+			rerank: true,
 		})
 		const second = await injectWikiReferences(ctx, "confrontation", {
 			tables: ["scene_templates"],
 			topN: 1,
+			rerank: true,
 		})
 		expect(complete).toHaveBeenCalledTimes(1)
 		expect(second.wikiReferences?.picks[0]?.id).toBe(first.wikiReferences?.picks[0]?.id)
 	})
 
-	it("never throws when searchWiki fails (e.g. no model bound for rerank)", async () => {
-		const cwd = join(tmpDir, "repo-e")
+	it("defaults to local ranking and needs no model", async () => {
+		const cwd = join(tmpDir, "repo-local")
 		writeWikiSettings(cwd, dbPath)
-		// model undefined + rerank needed → searchWiki throws inside → degraded
 		const injection = await injectWikiReferences(makeCtx(cwd), "confrontation", {
 			tables: ["scene_templates"],
 			topN: 1,
+		})
+		expect(injection.wikiWarning).toBeNull()
+		expect(injection.wikiReferences?.reranked).toBe(false)
+		expect(injection.wikiReferences?.picks[0]?.id).toBe("st-001")
+	})
+
+	it("never throws when searchWiki fails (e.g. no model bound for explicit rerank)", async () => {
+		const cwd = join(tmpDir, "repo-e")
+		writeWikiSettings(cwd, dbPath)
+		// model undefined + rerank requested → searchWiki throws inside → degraded
+		const injection = await injectWikiReferences(makeCtx(cwd), "confrontation", {
+			tables: ["scene_templates"],
+			topN: 1,
+			rerank: true,
 		})
 		expect(injection.wikiReferences).toBeNull()
 		expect(injection.wikiWarning).toContain("wiki references unavailable")

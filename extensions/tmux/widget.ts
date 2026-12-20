@@ -1,21 +1,6 @@
-/**
- * Phase 7 status widget. Renders a small status surface that fits
- * either:
- *
- *   (a) the bottom pane of the tmux split layout (when the user
- *       opts into Phase 7's tmux.conf), or
- *
- *   (b) the pi TUI itself (when running without tmux).
- *
- * The widget pulls the same state the workflow orchestrator consults:
- * resumable chapters (Q9), active story lines, pending canon-change
- * dockets. It updates on chapter transitions; for Phase 7 it's a
- * sketched / read-mostly surface.
- *
- * Per review §16: tmux is OPTIONAL. The widget works in plain pi.
- */
+/** Phase 7 status widget: resumable chapters, story lines, canon dockets. */
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent"
 import * as yaml from "js-yaml"
@@ -28,16 +13,30 @@ export interface WidgetState {
 	readonly activeStoryLines: readonly string[]
 	readonly pendingCanonDrafts: readonly string[]
 }
-
 export interface WidgetLine {
 	readonly text: string
 	readonly tone: "info" | "warning" | "error" | "muted"
 }
 
-export function buildWidgetLines(state: WidgetState): readonly WidgetLine[] {
-	const lines: WidgetLine[] = []
-	lines.push({ text: `pi-novel-scribe · ${state.novelRepo}`, tone: "info" })
+const NONE_STORY_LINES = "Active story lines: (none — story/story-lines.yaml missing or empty)"
+const NONE_CANON = "Pending canon drafts: (none)"
 
+function pushSection(
+	lines: WidgetLine[],
+	title: string,
+	items: readonly string[],
+	noneText: string,
+	tone: "info" | "warning",
+): void {
+	lines.push({ text: "", tone: "muted" })
+	lines.push(
+		items.length === 0
+			? { text: noneText, tone: "muted" }
+			: { text: `${title} (${items.length}): ${items.join(", ")}`, tone },
+	)
+}
+export function buildWidgetLines(state: WidgetState): readonly WidgetLine[] {
+	const lines: WidgetLine[] = [{ text: `pi-novel-scribe · ${state.novelRepo}`, tone: "info" }]
 	if (state.resumable.length === 0) {
 		lines.push({
 			text: "Resumable chapters: (none — all chapters approved or canonized)",
@@ -46,37 +45,15 @@ export function buildWidgetLines(state: WidgetState): readonly WidgetLine[] {
 	} else {
 		lines.push({ text: `Resumable chapters (${state.resumable.length}):`, tone: "info" })
 		for (const r of state.resumable) {
-			const ch = r.chapterNumber ?? "?"
 			const file = r.chapterPath.split("/").pop() ?? r.chapterPath
-			lines.push({ text: `  ch ${ch}  ${file}  [${r.status}]`, tone: "warning" })
+			lines.push({
+				text: `  ch ${r.chapterNumber ?? "?"}  ${file}  [${r.status}]`,
+				tone: "warning",
+			})
 		}
 	}
-
-	lines.push({ text: "", tone: "muted" })
-
-	if (state.activeStoryLines.length === 0) {
-		lines.push({
-			text: "Active story lines: (none — story/story-lines.yaml missing or empty)",
-			tone: "muted",
-		})
-	} else {
-		lines.push({
-			text: `Active story lines (${state.activeStoryLines.length}): ${state.activeStoryLines.join(", ")}`,
-			tone: "info",
-		})
-	}
-
-	lines.push({ text: "", tone: "muted" })
-
-	if (state.pendingCanonDrafts.length === 0) {
-		lines.push({ text: "Pending canon drafts: (none)", tone: "muted" })
-	} else {
-		lines.push({
-			text: `Pending canon drafts (${state.pendingCanonDrafts.length}): ${state.pendingCanonDrafts.join(", ")}`,
-			tone: "warning",
-		})
-	}
-
+	pushSection(lines, "Active story lines", state.activeStoryLines, NONE_STORY_LINES, "info")
+	pushSection(lines, "Pending canon drafts", state.pendingCanonDrafts, NONE_CANON, "warning")
 	return lines
 }
 
@@ -88,56 +65,49 @@ export async function collectWidgetState(cwd: string): Promise<WidgetState | nul
 		return null
 	}
 	const novelRepo = novelRepoResult.path
-	const resumable = listResumableChapters(novelRepo)
 	return {
 		novelRepo,
-		resumable,
+		resumable: listResumableChapters(novelRepo),
 		activeStoryLines: readActiveStoryLines(novelRepo),
 		pendingCanonDrafts: readPendingCanonDrafts(novelRepo),
 	}
 }
 
+const isStoryLine = (l: unknown): l is { id: unknown; active?: unknown } =>
+	typeof l === "object" && l !== null && "id" in l
 function readActiveStoryLines(novelRepo: string): readonly string[] {
-	const path = join(novelRepo, "story", "story-lines.yaml")
-	if (!existsSync(path)) return []
 	try {
-		const raw = readFileSync(path, "utf8")
-		const parsed: unknown = yaml.load(raw)
-		if (typeof parsed !== "object" || parsed === null) return []
-		const obj = parsed as { lines?: unknown }
-		if (!Array.isArray(obj.lines)) return []
-		return obj.lines
-			.filter(
-				(l): l is { id: unknown; active?: unknown } =>
-					typeof l === "object" && l !== null && "id" in l,
-			)
+		const parsed: unknown = yaml.load(
+			readFileSync(join(novelRepo, "story", "story-lines.yaml"), "utf8"),
+		)
+		if (typeof parsed !== "object" || parsed === null || !("lines" in parsed)) return []
+		const lines = parsed.lines
+		if (!Array.isArray(lines)) return []
+		return lines
+			.filter(isStoryLine)
 			.filter((l) => l.active !== false)
 			.map((l) => String(l.id))
 	} catch {
 		return []
 	}
 }
-
 function readPendingCanonDrafts(novelRepo: string): readonly string[] {
 	const dir = join(novelRepo, "state", "canon-changes")
 	if (!existsSync(dir)) return []
 	const out: string[] = []
 	for (const file of readdirSync(dir)) {
 		if (!file.endsWith(".draft")) continue
-		const path = join(dir, file)
 		try {
-			const raw = readFileSync(path, "utf8")
-			const parsed: unknown = yaml.load(raw)
-			if (typeof parsed !== "object" || parsed === null) continue
-			const obj = parsed as { status?: unknown }
-			if (obj.status === "validated" || obj.status === "draft") {
+			const parsed: unknown = yaml.load(readFileSync(join(dir, file), "utf8"))
+			if (typeof parsed !== "object" || parsed === null || !("status" in parsed)) continue
+			const status = parsed.status
+			if (status === "validated" || status === "draft") {
 				out.push(file.replace(/\.yaml\.draft$/, ""))
 			}
 		} catch {}
 	}
 	return out
 }
-
 export function registerStatusWidget(pi: ExtensionAPI): void {
 	pi.on("session_start", async (_event, ctx: ExtensionContext) => {
 		const state = await collectWidgetState(ctx.cwd)
@@ -158,6 +128,5 @@ export function registerStatusWidget(pi: ExtensionAPI): void {
 				"info",
 			)
 		}
-		void statSync
 	})
 }

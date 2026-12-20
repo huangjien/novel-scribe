@@ -1,13 +1,4 @@
-/**
- * Multilingual support — per-language agent prompt loader. Per ADR-0007 §6.
- *
- * Layout:
- *   prompts/<agent>.md           # English (canonical fallback)
- *   prompts/zh/<agent>.md       # Simplified Chinese
- *
- * The loader reads `prompts/<lang>/<agent>.md` first; if missing, falls
- * back to the English file. Never silently returns empty content.
- */
+/** Per-language prompt loader (ADR-0007 §6); falls back to English. */
 
 import { existsSync, readFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
@@ -22,53 +13,30 @@ export type AgentName = (typeof AGENT_NAMES)[number]
 export const STAGE_NAMES = ["bible", "outline", "beats", "choices"] as const
 export type StageName = (typeof STAGE_NAMES)[number]
 
-/**
- * Load the prompt body for an agent in the requested language.
- * Falls back to English if the localized file is missing.
- */
-export function loadAgentPrompt(agent: AgentName, lang: Language): string {
-	const primary = join(PROMPTS_ROOT, langDir(lang), `${agent}.md`)
-	if (existsSync(primary)) {
-		return readFileSync(primary, "utf8")
-	}
-	if (lang !== DEFAULT_LANGUAGE) {
-		const fallback = join(PROMPTS_ROOT, langDir(DEFAULT_LANGUAGE), `${agent}.md`)
-		if (existsSync(fallback)) {
-			return readFileSync(fallback, "utf8")
-		}
-	}
-	throw new Error(
-		`i18n: agent prompt not found: agent=${agent} lang=${lang} (root=${PROMPTS_ROOT})`,
-	)
-}
-
-/**
- * Load the stage prompt body for an upstream stage in the requested
- * language. Layout:
- *   prompts/stages/<stage>.md      # English (canonical fallback)
- *   prompts/zh/stages/<stage>.md   # Simplified Chinese
- * Falls back to English if the localized file is missing.
- */
-export function loadStagePrompt(stage: StageName, lang: Language): string {
-	const primary = join(PROMPTS_ROOT, langDir(lang), "stages", `${stage}.md`)
-	if (existsSync(primary)) {
-		return readFileSync(primary, "utf8")
-	}
-	if (lang !== DEFAULT_LANGUAGE) {
-		const fallback = join(PROMPTS_ROOT, langDir(DEFAULT_LANGUAGE), "stages", `${stage}.md`)
-		if (existsSync(fallback)) {
-			return readFileSync(fallback, "utf8")
-		}
-	}
-	throw new Error(
-		`i18n: stage prompt not found: stage=${stage} lang=${lang} (root=${PROMPTS_ROOT})`,
-	)
-}
-
 function langDir(lang: Language): string {
 	return lang === "zh" ? "zh" : ""
 }
-
+function loadPrompt(rel: readonly string[], notFound: string, lang: Language): string {
+	const read = (dir: string): string | null => {
+		const path = join(PROMPTS_ROOT, dir, ...rel)
+		return existsSync(path) ? readFileSync(path, "utf8") : null
+	}
+	const primary = read(langDir(lang))
+	if (primary !== null) return primary
+	if (lang !== DEFAULT_LANGUAGE) {
+		const fallback = read(langDir(DEFAULT_LANGUAGE))
+		if (fallback !== null) return fallback
+	}
+	throw new Error(`${notFound} lang=${lang} (root=${PROMPTS_ROOT})`)
+}
+/** Load an agent prompt for the requested language (English fallback). */
+export function loadAgentPrompt(agent: AgentName, lang: Language): string {
+	return loadPrompt([`${agent}.md`], `i18n: agent prompt not found: agent=${agent}`, lang)
+}
+/** Load a stage prompt (prompts/<lang>/stages/<stage>.md) with English fallback. */
+export function loadStagePrompt(stage: StageName, lang: Language): string {
+	return loadPrompt(["stages", `${stage}.md`], `i18n: stage prompt not found: stage=${stage}`, lang)
+}
 /** Returns true if a localized prompt file exists for the given agent + lang. */
 export function hasLocalizedPrompt(agent: AgentName, lang: Language): boolean {
 	if (lang === DEFAULT_LANGUAGE) return true

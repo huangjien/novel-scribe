@@ -231,7 +231,7 @@ pi-novel-scribe/
 **Started:** 2026-12-20
 **Closed:** 2026-12-20
 **Tests (at start):** 390/390 passing (34 files)
-**Tests (at end):** 601/601 passing (58 files) — 592 at v0.5 close + 9 for the Continuity arc-stage follow-up
+**Tests (at end):** 623/623 passing (58 files)
 **Design doc:** [docs/plans/2026-12-20-upstream-authoring-stages-design.md](../docs/plans/2026-12-20-upstream-authoring-stages-design.md)
 **ADR:** [docs/adr/0014-upstream-authoring-stages.md](../docs/adr/0014-upstream-authoring-stages.md)（Q39–Q45）
 
@@ -253,3 +253,5 @@ pi-novel-scribe/
 ### Post-v0.5 follow-up (2026-12-20)
 
 - [x] Continuity `arc.yaml` stage validation — Planner packet carries `characterArcs`; plans may record `character_states`; `findArcStageDivergences` compares active chapter plans against current `arc.yaml.stage` (skips approved/canonized), surfaced through `delegate_to_continuity` investigate mode.
+- [x] Performance (ADR-0015 Q46–Q47) — local-first wiki ranking (LLM rerank opt-in via `rerank: true`), parsed embedding cache + cached FTS statements, real-snapshot column maps fixed (`writing_patterns.description` / `language`, `prompts.prompt_key`), single-pass `findDivergences`, mtime/size-validated chapter + arc caches. Measured: local `searchWiki` ~2.4 ms warm vs 77 ms cold, `findDivergences` 50 chars × 500 chapters ~64 ms → 1.5 ms, arc check 500 chapters ~12 ms → 1.2 ms warm.
+- [x] Dead-code removal + consolidation — shared stage/command/tool/agent/corpus/wiki helpers; removed unused exports; compressed every subsystem. Source (extensions + scripts TS): 11,111 → ~7,700 lines (−31%); behavior unchanged, 623/623 tests green.

@@ -10,11 +10,11 @@
  * `null` so the stage can surface a localized error.
  */
 
-import { type DatabaseSyncInstance, openWikiDb, resolveWikiDbPath } from "../wiki/db.ts"
-import type { WikiCandidate, WikiResult, WikiTable } from "../wiki/schema.ts"
+import type { DatabaseSyncInstance } from "../wiki/db.ts"
+import type { WikiCandidate, WikiResult } from "../wiki/schema.ts"
+import { openCorpusDb, readRows, str, toCandidate, toPick, wikiResult } from "./corpus-common.ts"
 
 const MAX_CANDIDATES = 5
-const MAX_SUMMARY_CHARS = 600
 
 /** Physical-environment scene titles in the snapshot (exact titles). */
 const PHYSICAL_TITLES: Readonly<Record<string, true>> = {
@@ -40,21 +40,16 @@ export function loadBibleReferences(
 	stage: "world" | "politics" | "characters",
 ): WikiResult | null {
 	try {
-		const db = openWikiDb(resolveWikiDbPath(cwd))
+		const db = openCorpusDb(cwd)
 		const candidates =
 			stage === "characters" ? readCharacterCandidates(db) : readSceneCandidates(db, stage)
 		if (candidates.length === 0) return null
 		const capped = candidates.slice(0, MAX_CANDIDATES)
-		return {
-			query: STAGE_QUERIES[stage],
-			candidates: capped,
-			picks: capped.map((c) => ({
-				table: c.table,
-				id: c.id,
-				rationale: "corpus candidate",
-			})),
-			reranked: false,
-		}
+		return wikiResult(
+			STAGE_QUERIES[stage],
+			capped,
+			capped.map((c) => toPick(c.table, c.id, "corpus candidate")),
+		)
 	} catch {
 		return null
 	}
@@ -64,54 +59,22 @@ function readSceneCandidates(
 	db: DatabaseSyncInstance,
 	stage: "world" | "politics",
 ): WikiCandidate[] {
-	const rows = db
-		.prepare("SELECT id, title, scene_summaries FROM scene_templates ORDER BY rowid")
-		.all()
-	const out: WikiCandidate[] = []
-	for (const value of rows) {
-		if (typeof value !== "object" || value === null) continue
-		const row = value as Record<string, unknown>
-		const title = asString(row.title)
+	return readRows(
+		db,
+		"SELECT id, title, scene_summaries FROM scene_templates ORDER BY rowid",
+	).flatMap((row) => {
+		const title = str(row.title)
 		const physical = PHYSICAL_TITLES[title] === true
-		if (stage === "world" ? !physical : physical) continue
-		out.push(toCandidate("scene_templates", row.id, title, row.scene_summaries))
-	}
-	return out
+		if (stage === "world" ? !physical : physical) return []
+		return [toCandidate("scene_templates", str(row.id), title, str(row.scene_summaries))]
+	})
 }
 
 function readCharacterCandidates(db: DatabaseSyncInstance): WikiCandidate[] {
-	const rows = db
-		.prepare("SELECT id, title, character_summaries FROM character_templates ORDER BY rowid")
-		.all()
-	const out: WikiCandidate[] = []
-	for (const value of rows) {
-		if (typeof value !== "object" || value === null) continue
-		const row = value as Record<string, unknown>
-		out.push(
-			toCandidate("character_templates", row.id, asString(row.title), row.character_summaries),
-		)
-	}
-	return out
-}
-
-function toCandidate(
-	table: WikiTable,
-	rawId: unknown,
-	title: string,
-	rawSummary: unknown,
-): WikiCandidate {
-	const summary = asString(rawSummary)
-	return {
-		table,
-		id: asString(rawId),
-		title,
-		summary: summary.length > MAX_SUMMARY_CHARS ? summary.slice(0, MAX_SUMMARY_CHARS) : summary,
-		snippet: "",
-		language: "",
-		bm25: 0,
-	}
-}
-
-function asString(value: unknown): string {
-	return typeof value === "string" ? value : ""
+	return readRows(
+		db,
+		"SELECT id, title, character_summaries FROM character_templates ORDER BY rowid",
+	).map((row) =>
+		toCandidate("character_templates", str(row.id), str(row.title), str(row.character_summaries)),
+	)
 }

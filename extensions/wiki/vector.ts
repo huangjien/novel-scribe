@@ -1,136 +1,138 @@
-/**
- * Cosine-vector rerank helper. Per ADR-0012 Q30/Q31 (Phase 14).
- *
- * Reads the `embedding TEXT` column on a wiki table, computes cosine
- * similarity against the query vector (built with the same hash scheme
- * as `tests/_helpers/wikiFixture.ts`), and returns top-N candidates.
- *
- * This helper is opt-in: it is wired into the public `searchWiki` only
- * if the Phase 14 embedding eval (`tests/embedding-eval.test.ts`)
- * passes the Q31 tie threshold. Below tie → documented "not adopted"
- * and `vector.ts` stays as an unused-but-tested module.
- */
+/** Cosine-vector rerank helper (ADR-0012 Q30/Q31). */
 
 import type { DatabaseSync } from "node:sqlite"
-import { languageColumnFor, snippetColumnFor, summaryColumnFor } from "./fts.ts"
+import { languageColumnFor, snippetColumnFor, summaryColumnFor, titleColumnFor } from "./fts.ts"
 import type { WikiCandidate, WikiTable } from "./schema.ts"
 
-/**
- * Mirror of `tests/_helpers/wikiFixture.ts` `fixtureVectorize`. Kept in
- * sync deliberately — both functions are pure, deterministic, and
- * produce identical vectors for identical input.
- */
 const VOCAB_SIZE = 32
 
-/** Tokenize and hash into a 32-dim bag-of-hashes vector, then L2-normalize. */
 export function textToVector(text: string): number[] {
 	const vec = new Array<number>(VOCAB_SIZE).fill(0)
 	for (const word of text.toLowerCase().split(/\W+/)) {
 		if (word.length < 3) continue
 		let hash = 0
-		for (let i = 0; i < word.length; i++) {
-			hash = (hash * 31 + word.charCodeAt(i)) >>> 0
-		}
+		for (let i = 0; i < word.length; i++) hash = (hash * 31 + word.charCodeAt(i)) >>> 0
 		const idx = hash % VOCAB_SIZE
 		vec[idx] = (vec[idx] ?? 0) + 1
 	}
-	let norm = 0
-	for (const v of vec) norm += v * v
-	norm = Math.sqrt(norm)
+	const norm = Math.sqrt(vec.reduce((sum, v) => sum + v * v, 0))
 	if (norm === 0) return vec
-	for (let i = 0; i < vec.length; i++) vec[i] = (vec[i] ?? 0) / norm
-	return vec
+	return vec.map((v) => v / norm)
 }
 
-/** Cosine similarity between two unit-length vectors. */
-export function cosine(a: number[], b: number[]): number {
-	let dot = 0
-	for (let i = 0; i < a.length; i++) dot += (a[i] ?? 0) * (b[i] ?? 0)
-	return dot
+type CandidateFields = Omit<WikiCandidate, "table" | "bm25">
+type RawEmbeddingRow = CandidateFields & { readonly embedding: string | null }
+type CachedEmbeddingRow = CandidateFields & { readonly vec: Float32Array }
+type Entry = { readonly signature: string; readonly rows: readonly CachedEmbeddingRow[] }
+type DbState = { readonly has: Map<WikiTable, boolean>; readonly rows: Map<WikiTable, Entry> }
+
+const dbStates = new WeakMap<DatabaseSync, DbState>()
+
+function stateFor(db: DatabaseSync): DbState {
+	let state = dbStates.get(db)
+	if (!state) {
+		state = { has: new Map(), rows: new Map() }
+		dbStates.set(db, state)
+	}
+	return state
 }
 
-interface RawEmbeddingRow {
-	readonly id: string
-	readonly title: string
-	readonly summary: string
-	readonly snippet: string
-	readonly language: string
-	readonly embedding: string | null
+function tableHasEmbedding(db: DatabaseSync, table: WikiTable): boolean {
+	const state = stateFor(db)
+	const cached = state.has.get(table)
+	if (cached !== undefined) return cached
+	const columns = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>
+	const has = columns.some((c) => c.name === "embedding")
+	state.has.set(table, has)
+	return has
 }
 
-/**
- * Return up to `limit` candidates from `table` ranked by cosine
- * similarity between the query vector and each row's `embedding`
- * column. Rows with a missing/null/empty `embedding` are skipped.
- */
-export function vectorSearch(
-	db: DatabaseSync,
-	table: WikiTable,
-	query: string,
-	limit: number,
-): readonly WikiCandidate[] {
-	const queryVec = textToVector(query)
-	if (queryVec.every((v) => v === 0)) return []
+function tableSignature(db: DatabaseSync, table: WikiTable): string {
+	const row = db
+		.prepare(
+			`SELECT COUNT(*) AS n, COALESCE(MAX(rowid), 0) AS m FROM ${table} WHERE embedding IS NOT NULL AND embedding != ''`,
+		)
+		.get() as { n: number; m: number }
+	return `${row.n}:${row.m}`
+}
 
+function loadEmbeddings(db: DatabaseSync, table: WikiTable): readonly CachedEmbeddingRow[] {
+	if (!tableHasEmbedding(db, table)) return []
+	const perDb = stateFor(db).rows
+	const signature = tableSignature(db, table)
+	const cached = perDb.get(table)
+	if (cached && cached.signature === signature) return cached.rows
 	const rows = db
 		.prepare(
-			`SELECT id, title, ${summaryColumnFor(table)} AS summary, ${snippetColumnFor(table)} AS snippet, ${languageColumnFor(table)} AS language, embedding FROM ${table} WHERE embedding IS NOT NULL AND embedding != ''`,
+			`SELECT id, ${titleColumnFor(table)} AS title, ${summaryColumnFor(table)} AS summary, ${snippetColumnFor(table)} AS snippet, ${languageColumnFor(table)} AS language, embedding FROM ${table} WHERE embedding IS NOT NULL AND embedding != ''`,
 		)
 		.all() as unknown as RawEmbeddingRow[]
-
-	const scored: Array<{ row: RawEmbeddingRow; score: number }> = []
+	const parsed: CachedEmbeddingRow[] = []
 	for (const row of rows) {
 		if (!row.embedding) continue
-		const rowVec = parseEmbedding(row.embedding)
-		if (!rowVec || rowVec.length === 0) continue
-		const score = cosine(queryVec, rowVec)
-		scored.push({ row, score })
-	}
-	scored.sort((a, b) => b.score - a.score)
-
-	const out: WikiCandidate[] = []
-	for (let i = 0; i < scored.length && i < limit; i++) {
-		const entry = scored[i]
-		if (!entry) continue
-		const { row, score } = entry
-		out.push({
-			table,
+		const vec = parseEmbedding(row.embedding)
+		if (!vec || vec.length === 0) continue
+		parsed.push({
 			id: row.id,
-			title: row.title,
-			summary: row.summary,
-			snippet: row.snippet,
-			language: row.language,
-			bm25: score,
+			title: row.title ?? "",
+			summary: row.summary ?? "",
+			snippet: row.snippet ?? "",
+			language: row.language ?? "",
+			vec: Float32Array.from(vec),
 		})
 	}
-	return out
+	perDb.set(table, { signature, rows: parsed })
+	return parsed
 }
 
-/** Search across multiple tables; results merged and ranked by score. */
+function searchWithVector(
+	db: DatabaseSync,
+	table: WikiTable,
+	queryVec: Float32Array,
+	limit: number,
+): readonly WikiCandidate[] {
+	const rows = loadEmbeddings(db, table)
+	if (rows.length === 0) return []
+	const scored = rows.map((row) => {
+		let dot = 0
+		const len = Math.min(queryVec.length, row.vec.length)
+		for (let i = 0; i < len; i++) dot += (queryVec[i] ?? 0) * (row.vec[i] ?? 0)
+		return { row, score: dot }
+	})
+	scored.sort((a, b) => b.score - a.score)
+	return scored.slice(0, limit).map(({ row, score }) => ({
+		table,
+		id: row.id,
+		title: row.title,
+		summary: row.summary,
+		snippet: row.snippet,
+		language: row.language,
+		bm25: score,
+	}))
+}
+
 export function vectorSearchAll(
 	db: DatabaseSync,
 	query: string,
 	tables: readonly WikiTable[],
 	perTableLimit: number,
 ): readonly WikiCandidate[] {
-	const out: WikiCandidate[] = []
-	for (const table of tables) {
-		out.push(...vectorSearch(db, table, query, perTableLimit))
-	}
+	const raw = textToVector(query)
+	if (raw.every((v) => v === 0)) return []
+	const queryVec = Float32Array.from(raw)
+	const out = tables.flatMap((table) => searchWithVector(db, table, queryVec, perTableLimit))
 	out.sort((a, b) => b.bm25 - a.bm25)
 	return out
 }
 
 function parseEmbedding(raw: string): number[] | null {
 	try {
-		const parsed = JSON.parse(raw)
+		const parsed: unknown = JSON.parse(raw)
 		if (!Array.isArray(parsed)) return null
-		const vec: number[] = []
-		for (const v of parsed) {
-			if (typeof v !== "number" || !Number.isFinite(v)) return null
-			vec.push(v)
+		if (!parsed.every((v: unknown): v is number => typeof v === "number" && Number.isFinite(v))) {
+			return null
 		}
-		return vec
+		return parsed
 	} catch {
 		return null
 	}

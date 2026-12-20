@@ -7,14 +7,19 @@
  * the pre-upstream behavior.
  */
 
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync } from "node:fs"
 import { basename, join } from "node:path"
 import { type Language, localizedError } from "../i18n/index.ts"
+import { readExcerpt } from "./common.ts"
 
 const CHAPTER_FILE_RE = /^(\d+)\.md$/
 
+function beatSheetFileName(chapterNumber: number): string {
+	return `chapter-${String(chapterNumber).padStart(4, "0")}.md`
+}
+
 export function beatSheetPath(novelRepo: string, chapterNumber: number): string {
-	return join(novelRepo, "story", "beats", `chapter-${String(chapterNumber).padStart(4, "0")}.md`)
+	return join(novelRepo, "story", "beats", beatSheetFileName(chapterNumber))
 }
 
 export function extractChapterNumberFromPath(path: string): number | null {
@@ -41,13 +46,9 @@ export function enforcePlannerUpstreamGate(input: {
 	}
 	for (const chapterNumber of input.chapterNumbers) {
 		const beatPath = beatSheetPath(input.novelRepo, chapterNumber)
-		const relative = `story/beats/chapter-${String(chapterNumber).padStart(4, "0")}.md`
-		if (!existsSync(beatPath)) {
-			issues.push(`${relative} missing`)
-		}
-		if (existsSync(`${beatPath}.draft`)) {
-			issues.push(`${relative}.draft pending`)
-		}
+		const relative = `story/beats/${beatSheetFileName(chapterNumber)}`
+		if (!existsSync(beatPath)) issues.push(`${relative} missing`)
+		if (existsSync(`${beatPath}.draft`)) issues.push(`${relative}.draft pending`)
 	}
 	if (issues.length > 0) {
 		localizedError(input.lang, "planner_upstream_gate", issues.join(", "))
@@ -59,10 +60,5 @@ export function readBeatSheetExcerpt(
 	chapterNumber: number,
 	limit = 600,
 ): string | null {
-	const beatsDir = join(novelRepo, "story", "beats")
-	if (!existsSync(beatsDir)) return null
-	const beatPath = beatSheetPath(novelRepo, chapterNumber)
-	if (!existsSync(beatPath)) return null
-	const text = readFileSync(beatPath, "utf8").trim()
-	return text.length > limit ? text.slice(0, limit) : text
+	return readExcerpt(beatSheetPath(novelRepo, chapterNumber), limit)
 }

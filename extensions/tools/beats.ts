@@ -1,23 +1,16 @@
 /**
- * Beats pi tool wrapper. Per design §4.3 / ADR-0014.
- *
- * Registers `delegate_to_beats` so the Director can author chapter beat
- * sheets (`story/beats/chapter-NNNN.md`). Errors propagate (tool
- * convention).
+ * Beats pi tool wrapper (`delegate_to_beats`). Per design §4.3 / ADR-0014.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
 import { Type } from "typebox"
-import { DEFAULT_LANGUAGE, type Language, resolveLanguage, toolStrings } from "../i18n/index.ts"
+import { type Language, resolveLanguage } from "../i18n/index.ts"
 import { type BeatsRunResult, runNovelBeats } from "../stages/beats.ts"
+import { formatRunSummary, registerStageTool } from "./common.ts"
 
 export function registerBeatsTool(pi: ExtensionAPI): void {
-	pi.registerTool({
+	registerStageTool(pi, {
 		name: "delegate_to_beats",
-		label: toolStrings(DEFAULT_LANGUAGE, "delegate_to_beats").label,
-		description: toolStrings(DEFAULT_LANGUAGE, "delegate_to_beats").description,
-		promptSnippet: toolStrings(DEFAULT_LANGUAGE, "delegate_to_beats").promptSnippet,
-		promptGuidelines: [...toolStrings(DEFAULT_LANGUAGE, "delegate_to_beats").promptGuidelines],
 		parameters: Type.Object({
 			chapter: Type.Optional(
 				Type.Number({
@@ -25,9 +18,7 @@ export function registerBeatsTool(pi: ExtensionAPI): void {
 				}),
 			),
 			chapters: Type.Optional(
-				Type.Number({
-					description: "Write beat sheets for chapters 1..N (1-8). Default 1.",
-				}),
+				Type.Number({ description: "Write beat sheets for chapters 1..N (1-8). Default 1." }),
 			),
 			language: Type.Optional(
 				Type.Union([Type.Literal("en"), Type.Literal("zh")], {
@@ -35,12 +26,12 @@ export function registerBeatsTool(pi: ExtensionAPI): void {
 				}),
 			),
 		}),
-		async execute(_toolCallId, params, signal, _onUpdate, ctx) {
-			const p = params as { chapter?: number; chapters?: number; language?: Language }
-			const lang = resolveLanguage(ctx, { flag: p.language, cwd: ctx.cwd })
+		async run(ctx, rawParams, signal) {
+			const params = rawParams as { chapter?: number; chapters?: number; language?: Language }
+			const lang = resolveLanguage(ctx, { flag: params.language, cwd: ctx.cwd })
 			const result = await runNovelBeats(ctx, {
-				chapter: p.chapter,
-				chapters: p.chapters,
+				chapter: params.chapter,
+				chapters: params.chapters,
 				language: lang,
 				signal,
 			})
@@ -53,17 +44,13 @@ export function registerBeatsTool(pi: ExtensionAPI): void {
 }
 
 function formatBeatsSummary(result: BeatsRunResult, lang: Language): string {
-	const artifactLines = result.artifacts.map(
-		(artifact) => `- ${artifact.outcome}: ${artifact.artifact}`,
+	const lines = result.artifacts.map((artifact) => `- ${artifact.outcome}: ${artifact.artifact}`)
+	return formatRunSummary(
+		lang,
+		{
+			en: `Beats run complete (language=${result.language}, status=${result.status}).`,
+			zh: `拍表运行完成（语言：${result.language}，状态：${result.status}）。`,
+		},
+		lines,
 	)
-	if (lang === "zh") {
-		return [
-			`拍表运行完成（语言：${result.language}，状态：${result.status}）。`,
-			...artifactLines,
-		].join("\n")
-	}
-	return [
-		`Beats run complete (language=${result.language}, status=${result.status}).`,
-		...artifactLines,
-	].join("\n")
 }

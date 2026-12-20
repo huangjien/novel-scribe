@@ -1,11 +1,4 @@
-/**
- * Route table loader + matcher. Per ADR-0004 (Q13 + Q16), the Director
- * is a route.yaml router with LLM fallback. This module loads
- * config/route.yaml and exposes a deterministic matcher.
- *
- * The Director's LLM path (Phase 3+) handles fallback when this matcher
- * returns null. For Phase 2, "no match" surfaces as a clear error.
- */
+/** Route table loader + matcher. Per ADR-0004 (Q13 + Q16). */
 
 import { existsSync, readFileSync } from "node:fs"
 import * as yaml from "js-yaml"
@@ -17,17 +10,11 @@ export interface RecursionCaps {
 	readonly max_tokens_per_call: number
 	readonly max_time_seconds: number
 }
-
 export interface RouteTrigger {
 	readonly keywords: readonly string[]
 	readonly phrases: readonly string[]
 }
-
-export interface RouteAgents {
-	readonly primary: string
-	readonly support: readonly string[]
-}
-
+export type RouteAgents = { readonly primary: string; readonly support: readonly string[] }
 export interface Route {
 	readonly intent: string
 	readonly description: string
@@ -37,21 +24,18 @@ export interface Route {
 	readonly transitions_status: readonly string[]
 	readonly priority: number
 }
-
 export interface RouteTable {
 	readonly version: number
 	readonly routes: readonly Route[]
 	readonly fallback: Route | null
 	readonly recursion_caps_default: RecursionCaps
 }
-
 export interface MatchResult {
 	readonly intent: string
 	readonly route: Route
 	readonly matched_via: "phrase" | "keyword"
 	readonly matched_trigger: string
 }
-
 export interface FsAdapter {
 	existsSync: (path: string) => boolean
 	readFileSync: (path: string, encoding: "utf8") => string
@@ -60,13 +44,10 @@ export interface FsAdapter {
 const defaultFs: FsAdapter = { existsSync, readFileSync }
 
 export function loadRouteTable(filePath: string, fsAdapter: FsAdapter = defaultFs): RouteTable {
-	if (!fsAdapter.existsSync(filePath)) {
-		throw new Error(`route file not found: ${filePath}`)
-	}
-	const raw = fsAdapter.readFileSync(filePath, "utf8")
+	if (!fsAdapter.existsSync(filePath)) throw new Error(`route file not found: ${filePath}`)
 	let parsed: unknown
 	try {
-		parsed = yaml.load(raw)
+		parsed = yaml.load(fsAdapter.readFileSync(filePath, "utf8"))
 	} catch (err) {
 		throw new Error(`route file YAML parse error: ${(err as Error).message}`)
 	}
@@ -76,131 +57,75 @@ export function loadRouteTable(filePath: string, fsAdapter: FsAdapter = defaultF
 export function matchRoute(input: string, table: RouteTable): MatchResult | null {
 	const lower = input.toLowerCase().trim()
 	if (lower.length === 0) return null
-
-	const phraseMatches: Array<{ result: MatchResult; index: number }> = []
-	const keywordMatches: Array<{ result: MatchResult; index: number }> = []
-
-	table.routes.forEach((route, index) => {
-		for (const phrase of route.triggers.phrases) {
-			if (lower.includes(phrase.toLowerCase())) {
-				phraseMatches.push({
-					result: { intent: route.intent, route, matched_via: "phrase", matched_trigger: phrase },
-					index,
-				})
+	const phrase: MatchResult[] = []
+	const keyword: MatchResult[] = []
+	for (const route of table.routes) {
+		for (const p of route.triggers.phrases) {
+			if (lower.includes(p.toLowerCase())) {
+				phrase.push({ intent: route.intent, route, matched_via: "phrase", matched_trigger: p })
 			}
 		}
-		for (const keyword of route.triggers.keywords) {
-			if (lower.includes(keyword.toLowerCase())) {
-				keywordMatches.push({
-					result: { intent: route.intent, route, matched_via: "keyword", matched_trigger: keyword },
-					index,
-				})
+		for (const k of route.triggers.keywords) {
+			if (lower.includes(k.toLowerCase())) {
+				keyword.push({ intent: route.intent, route, matched_via: "keyword", matched_trigger: k })
 			}
-		}
-	})
-
-	const pool =
-		phraseMatches.length > 0 ? phraseMatches : keywordMatches.length > 0 ? keywordMatches : null
-	if (pool === null || pool.length === 0) return null
-
-	// Within pool: highest priority wins; ties broken by declared order (lower index wins).
-	const first = pool[0]
-	if (!first) return null
-	let best: MatchResult = first.result
-	for (const entry of pool) {
-		if (entry.result.route.priority > best.route.priority) {
-			best = entry.result
-		} else if (
-			entry.result.route.priority === best.route.priority &&
-			entry.index < (pool.findIndex((p) => p.result === best) ?? 0)
-		) {
-			best = entry.result
 		}
 	}
-	return best
+	const pool = phrase.length > 0 ? phrase : keyword
+	if (pool.length === 0) return null
+	// Highest priority wins; ties keep declared order (first wins).
+	return pool.reduce((best, m) => (m.route.priority > best.route.priority ? m : best))
 }
 
+function requireObject(value: unknown, message: string): Record<string, unknown> {
+	if (typeof value !== "object" || value === null) throw new Error(message)
+	return value as Record<string, unknown>
+}
 function validateRouteTable(value: unknown, source: string): RouteTable {
-	if (typeof value !== "object" || value === null) {
-		throw new Error(`route file ${source}: top-level must be an object`)
-	}
-	const obj = value as Record<string, unknown>
+	const obj = requireObject(value, `route file ${source}: top-level must be an object`)
 	const routesRaw = obj.routes
-	if (!Array.isArray(routesRaw)) {
-		throw new Error(`route file ${source}: "routes" must be an array`)
-	}
-	const routes = routesRaw.map((r, i) => validateRoute(r, `${source}::routes[${i}]`))
-	const fallbackRaw = obj.fallback
-	const fallback = fallbackRaw ? validateRoute(fallbackRaw, `${source}::fallback`) : null
-	const capsRaw = obj.recursion_caps_default
-	const recursion_caps_default = validateRecursionCaps(
-		capsRaw ?? {},
-		`${source}::recursion_caps_default`,
-	)
+	if (!Array.isArray(routesRaw)) throw new Error(`route file ${source}: "routes" must be an array`)
 	return {
 		version: typeof obj.version === "number" ? obj.version : 1,
-		routes,
-		fallback,
-		recursion_caps_default,
+		routes: routesRaw.map((r, i) => validateRoute(r, `${source}::routes[${i}]`)),
+		fallback: obj.fallback ? validateRoute(obj.fallback, `${source}::fallback`) : null,
+		recursion_caps_default: validateRecursionCaps(
+			obj.recursion_caps_default ?? {},
+			`${source}::recursion_caps_default`,
+		),
 	}
 }
-
 function validateRoute(value: unknown, path: string): Route {
-	if (typeof value !== "object" || value === null) {
-		throw new Error(`route ${path}: must be an object`)
-	}
-	const v = value as Record<string, unknown>
-	const intent = stringField(v, "intent", path)
-	const description = stringField(v, "description", path)
-	const triggersRaw = v.triggers
-	const triggers =
-		triggersRaw === undefined
-			? { keywords: [], phrases: [] }
-			: validateTriggers(triggersRaw, `${path}::triggers`)
-	const agentsRaw = v.agents
-	const agents = validateAgents(agentsRaw, `${path}::agents`)
-	const requires_state = stringArrayField(v, "requires_state", path)
-	const transitions_status = stringArrayField(v, "transitions_status", path)
-	const priorityRaw = v.priority
-	const priority = typeof priorityRaw === "number" ? priorityRaw : 50
+	const v = requireObject(value, `route ${path}: must be an object`)
 	return {
-		intent,
-		description,
-		triggers,
-		agents,
-		requires_state,
-		transitions_status,
-		priority,
+		intent: stringField(v, "intent", path),
+		description: stringField(v, "description", path),
+		triggers:
+			v.triggers === undefined
+				? { keywords: [], phrases: [] }
+				: validateTriggers(v.triggers, `${path}::triggers`),
+		agents: validateAgents(v.agents, `${path}::agents`),
+		requires_state: stringArrayField(v, "requires_state", path),
+		transitions_status: stringArrayField(v, "transitions_status", path),
+		priority: typeof v.priority === "number" ? v.priority : 50,
 	}
 }
-
 function validateTriggers(value: unknown, path: string): RouteTrigger {
-	if (typeof value !== "object" || value === null) {
-		throw new Error(`triggers ${path}: must be an object`)
-	}
-	const v = value as Record<string, unknown>
+	const v = requireObject(value, `triggers ${path}: must be an object`)
 	return {
 		keywords: stringArrayField(v, "keywords", path),
 		phrases: stringArrayField(v, "phrases", path),
 	}
 }
-
 function validateAgents(value: unknown, path: string): RouteAgents {
-	if (typeof value !== "object" || value === null) {
-		throw new Error(`agents ${path}: must be an object`)
-	}
-	const v = value as Record<string, unknown>
+	const v = requireObject(value, `agents ${path}: must be an object`)
 	return {
 		primary: stringField(v, "primary", path),
 		support: stringArrayField(v, "support", path),
 	}
 }
-
 function validateRecursionCaps(value: unknown, path: string): RecursionCaps {
-	if (typeof value !== "object" || value === null) {
-		throw new Error(`recursion_caps ${path}: must be an object`)
-	}
-	const v = value as Record<string, unknown>
+	const v = requireObject(value, `recursion_caps ${path}: must be an object`)
 	return {
 		max_agent_depth: numberField(v, "max_agent_depth", path, 2),
 		max_subagents_per_task: numberField(v, "max_subagents_per_task", path, 4),
@@ -209,15 +134,11 @@ function validateRecursionCaps(value: unknown, path: string): RecursionCaps {
 		max_time_seconds: numberField(v, "max_time_seconds", path, 120),
 	}
 }
-
 function stringField(obj: Record<string, unknown>, key: string, path: string): string {
 	const v = obj[key]
-	if (typeof v !== "string") {
-		throw new Error(`${path}: "${key}" must be a string`)
-	}
+	if (typeof v !== "string") throw new Error(`${path}: "${key}" must be a string`)
 	return v
 }
-
 function stringArrayField(obj: Record<string, unknown>, key: string, path: string): string[] {
 	const v = obj[key]
 	if (v === undefined) return []
@@ -226,7 +147,6 @@ function stringArrayField(obj: Record<string, unknown>, key: string, path: strin
 	}
 	return v as string[]
 }
-
 function numberField(
 	obj: Record<string, unknown>,
 	key: string,
@@ -235,8 +155,6 @@ function numberField(
 ): number {
 	const v = obj[key]
 	if (v === undefined) return defaultValue
-	if (typeof v !== "number") {
-		throw new Error(`${path}: "${key}" must be a number`)
-	}
+	if (typeof v !== "number") throw new Error(`${path}: "${key}" must be a number`)
 	return v
 }

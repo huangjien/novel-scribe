@@ -1,13 +1,4 @@
-/**
- * Resume-on-exit scan. Per Q9 / §18, a chapter in `human_editing` is
- * the canonical "in-flight" state — when pi exits mid-edit, the next
- * session should know.
- *
- * This module scans `<novelRepo>/chapters/` for chapters whose frontmatter
- * `status` is one of: `writing | drafted | human_editing | edited |
- * continuity_check | reviewing | revision_required`. Returns the list so
- * session_start can surface a "Resume chapter 0005.md in editor?" prompt.
- */
+/** Resume-on-exit scan of `<novelRepo>/chapters/` for in-flight statuses. */
 
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
@@ -18,15 +9,15 @@ export interface ResumableChapter {
 	readonly status: string
 }
 
-const RESUMABLE_STATUSES = new Set([
-	"writing",
-	"drafted",
-	"human_editing",
-	"edited",
-	"continuity_check",
-	"reviewing",
-	"revision_required",
-])
+const RESUMABLE_STATUSES: Record<string, true> = {
+	writing: true,
+	drafted: true,
+	human_editing: true,
+	edited: true,
+	continuity_check: true,
+	reviewing: true,
+	revision_required: true,
+}
 
 export function listResumableChapters(novelRepo: string): readonly ResumableChapter[] {
 	const chaptersDir = join(novelRepo, "chapters")
@@ -36,45 +27,37 @@ export function listResumableChapters(novelRepo: string): readonly ResumableChap
 		.sort()
 	const out: ResumableChapter[] = []
 	for (const file of files) {
-		const path = join(chaptersDir, file)
-		const raw = readFileSync(path, "utf8")
-		const status = readFrontmatterStatus(raw)
-		if (status === null) continue
-		if (!RESUMABLE_STATUSES.has(status)) continue
-		out.push({
-			chapterPath: path,
-			chapterNumber: readChapterNumber(raw),
-			status,
-		})
+		const chapterPath = join(chaptersDir, file)
+		const meta = parseChapterMeta(readFileSync(chapterPath, "utf8"))
+		const { status } = meta
+		if (status === null || !Object.hasOwn(RESUMABLE_STATUSES, status)) continue
+		out.push({ chapterPath, chapterNumber: meta.chapterNumber, status })
 	}
 	return out
 }
 
-function readFrontmatterStatus(content: string): string | null {
+function frontmatterLines(content: string): string[] {
 	const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content)
-	if (!m || m[1] === undefined) return null
-	for (const line of m[1].split("\n")) {
-		const colon = line.indexOf(":")
-		if (colon === -1) continue
-		const key = line.slice(0, colon).trim()
-		if (key !== "status") continue
-		let value: string = line.slice(colon + 1).trim()
-		if (value.startsWith('"') && value.endsWith('"')) value = value.slice(1, -1)
-		return value
-	}
-	return null
+	return m?.[1] === undefined ? [] : m[1].split("\n")
 }
 
-function readChapterNumber(content: string): number | null {
-	const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content)
-	if (!m || m[1] === undefined) return null
-	for (const line of m[1].split("\n")) {
+function parseChapterMeta(content: string): {
+	status: string | null
+	chapterNumber: number | null
+} {
+	let status: string | null = null
+	let chapterNumber: number | null | undefined
+	for (const line of frontmatterLines(content)) {
 		const colon = line.indexOf(":")
 		if (colon === -1) continue
 		const key = line.slice(0, colon).trim()
-		if (key !== "chapter") continue
-		const value = Number(line.slice(colon + 1).trim())
-		return Number.isFinite(value) ? value : null
+		const value = line.slice(colon + 1).trim()
+		if (key === "status" && status === null) {
+			status = value.replace(/^"(.*)"$/, "$1")
+		} else if (key === "chapter" && chapterNumber === undefined) {
+			const n = Number(value)
+			chapterNumber = Number.isFinite(n) ? n : null
+		}
 	}
-	return null
+	return { status, chapterNumber: chapterNumber ?? null }
 }

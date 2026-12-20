@@ -121,7 +121,7 @@ describe("wiki_search tool wrapper", () => {
 		await tool.execute("call-1", { query: "x" }, undefined, undefined, makeFakeCtx())
 
 		const call = spy.mock.calls[0]
-		expect(call?.[2]).toEqual({ tables: wikiIndex.DEFAULT_TABLES, topN: 5, rerank: true })
+		expect(call?.[2]).toEqual({ tables: wikiIndex.DEFAULT_TABLES, topN: 5, rerank: false })
 	})
 
 	it("renders (none) when there are no picks OR candidates", async () => {

@@ -27,7 +27,7 @@ export const TOOL_STRINGS_ZH: Readonly<Record<string, ToolStrings>> = {
 			"query 必须是一句完整的话，描述章节计划、人物概念或场景意图。",
 			"topN 默认为 5；可上调（最大 20）以扩大覆盖范围，或下调以精选。",
 			"tables 默认为全部 5 张；当问题聚焦时（例如只关心 character_templates）可缩小范围。",
-			"仅在希望得到纯 FTS5 BM25 结果（不调用 LLM）时设置 rerank=false。",
+			"默认使用本地排序（不调用 LLM）；仅在需要主题级 LLM 重排并接受额外延迟时设置 rerank=true。",
 		],
 	},
 	lookup_wst_prompt: {
