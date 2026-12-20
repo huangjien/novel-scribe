@@ -22,6 +22,10 @@ novel status --repo <novelRepo>
 novel status rebuild --repo <novelRepo>
 novel status --serve --repo <novelRepo> --port 4173
 novel write --repo <novelRepo>
+novel plan <chapter> --repo <novelRepo> [--chapters <n>] [--scope "..."]
+novel draft <chapter> --repo <novelRepo> [--input "..."]
+novel review <chapter> --repo <novelRepo> [--rubric "..."]
+novel continuity <query> --repo <novelRepo> [--mode inspect|investigate|refresh]
 novel bible [--world|--politics|--characters] --repo <novelRepo>
 novel outline [--structure <id>] --repo <novelRepo>
 novel beats --chapter <n> --repo <novelRepo>

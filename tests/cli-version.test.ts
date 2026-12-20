@@ -32,6 +32,10 @@ describe("novel CLI version", () => {
 		for (const command of [
 			"status",
 			"write",
+			"plan",
+			"draft",
+			"review",
+			"continuity",
 			"bible",
 			"outline",
 			"beats",

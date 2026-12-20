@@ -1,7 +1,7 @@
 # pi-novel-scribe
 
 > **Pi extension for autonomous long-form novel writing.**
-> Status: **v0.1 through v0.5 milestones complete** (15 implementation phases + v0.5 upstream authoring stages, **666/666 tests passing**, v0.8.0 pstack product migration in progress). v0.5 ships `/novel bible`, `/novel outline`, `/novel beats`, `/novel choices`, `lookup_wst_prompt`, rolling recap, and two-layer prompt evals ([ADR-0014](docs/adr/0014-upstream-authoring-stages.md)); v0.8.0 adds the `novel` CLI, status/quality/HTML pipeline, and thin skill adapters ([ADR-0016](docs/adr/0016-pstack-product-migration.md)).
+> Status: **v0.1 through v0.5 milestones complete** (15 implementation phases + v0.5 upstream authoring stages, **668/668 tests passing**, v0.8.0 pstack product migration in progress). v0.5 ships `/novel bible`, `/novel outline`, `/novel beats`, `/novel choices`, `lookup_wst_prompt`, rolling recap, and two-layer prompt evals ([ADR-0014](docs/adr/0014-upstream-authoring-stages.md)); v0.8.0 adds the `novel` CLI, status/quality/HTML pipeline, and thin skill adapters ([ADR-0016](docs/adr/0016-pstack-product-migration.md)).
 > **v0.8.0:** pstack-style product migration in progress ([design](docs/plans/2026-12-20-pstack-product-migration-design.md) · [ADR-0016](docs/adr/0016-pstack-product-migration.md) · [migration guide](docs/migration-v0.8.0.md)).
 
 A TypeScript [pi](https://pi.dev/) extension that orchestrates five agents
@@ -39,6 +39,7 @@ npm install
 npm run check    # biome check + tsc --noEmit
 npm test         # vitest (offline; mocks ModelRegistry)
 npm run eval     # structural prompt eval against evals/ snapshots
+npm run release:check  # version + CLI + docs + check + test + eval preflight
 
 # Load the extension in pi from the workspace root
 pi -e ./extensions/index.ts
@@ -55,7 +56,7 @@ In pi, type:
 /novel approve 0001             # requires a passing quality report
 ```
 
-CLI (`bin/novel`): `status`, `status --serve`, `write`, `quality <chapter>`, `approve <chapter>`, `bible`, `outline`, `beats`, `choices` (all stage commands write `state/project-status.yaml` + `state/runs/<run>/<step>.{json,html}` and open the HTML report).
+CLI (`bin/novel`): `status`, `status --serve`, `write`, `plan`, `draft`, `review`, `continuity`, `quality <chapter>`, `approve <chapter>`, `bible`, `outline`, `beats`, `choices` (agent/stage commands write `state/project-status.yaml` + `state/runs/<run>/<step>.{json,html}` and open the HTML report).
 Skill adapter: `packages/adapters/skills/novel/SKILL.md`.
 
 Each upstream stage drafts `.md.draft` / `.yaml.draft` artifacts and opens
@@ -86,7 +87,7 @@ prompts/
   stages/<stage>.md + zh/stages/ four upstream stage prompts (bible, outline, beats, choices)
 scripts/prompt-eval.ts           structural + judge prompt eval runner
 evals/                           cases, envelope snapshots, report.yaml
-tests/                           72 vitest spec files (666 tests)
+tests/                           74 vitest spec files (668 tests)
 ```
 
 ## Design docs

@@ -265,7 +265,7 @@ pi-novel-scribe/
 **Design doc:** [docs/plans/2026-12-20-pstack-product-migration-design.md](../docs/plans/2026-12-20-pstack-product-migration-design.md)
 **ADR:** [docs/adr/0016-pstack-product-migration.md](../docs/adr/0016-pstack-product-migration.md)（Q48–Q54）
 **Baseline:** 622/622 passing (58 files)
-**Current:** 666/666 passing (72 files)
+**Current:** 668/668 passing (74 files)
 
 ### 目标范围
 
@@ -283,5 +283,5 @@ pi-novel-scribe/
 - [x] 3 — 生产/质控模型隔离与评分门禁（core `quality.ts`/`quality-runner.ts`/`quality-gate.ts`、`config/models.yaml`、pi `delegate_to_quality` + `/novel approve`、CLI `novel quality` + `novel approve`、`prompts/stages/quality.md` 已落地）
 - [x] 4 — 步骤 HTML 模板与弹出（`templates/steps/*`、`StepResult` renderer、`writeStepOutput`、`openInBrowser` 已落地；bible/outline/beats/choices 命令与 planner/writer/critic/continuity/quality 工具均已输出 HTML）
 - [x] 5 — 实时状态页（`novel status --serve` + 原生 HTML/JS 轮询 + `--html` 静态快照）
-- [~] 6 — pstack adapter + `novel` CLI 收口（`novel status/quality/approve/write/bible/outline/beats/choices`、`packages/adapters/pi/model-runtime.ts`、`packages/adapters/pi/stage-context.ts`、skills 矩阵 `novel` / `novel-stages` / `novel-quality`、agents 入口 `packages/adapters/agents/`、pi adapter README 已落地；`packages/core/workflow/write.ts` 已承接 `/novel write` 核心逻辑；`packages/core/agents/reporting.ts`、`packages/core/wiki/template-refs.ts`、`packages/core/novel/requires-state.ts`、`packages/core/wiki/context.ts`、`packages/core/wiki/search.ts`、`packages/core/wiki/inject.ts` 已抽离；剩余逐模块 adapter 化）
-- [~] 7 — 文档同步与发布（`docs/migration-v0.8.0.md` 迁移指南与 docs 索引已落地；`novel --version` / `-v` 与 CLI 版本测试已落地；待最终发布检查）
+- [~] 6 — pstack adapter + `novel` CLI 收口（`novel status/quality/approve/write/bible/outline/beats/choices`、`packages/adapters/pi/model-runtime.ts`、`packages/adapters/pi/stage-context.ts`、skills 矩阵 `novel` / `novel-stages` / `novel-quality`、agents 入口 `packages/adapters/agents/`、pi adapter README 已落地；`packages/core/workflow/write.ts` 已承接 `/novel write` 核心逻辑；`packages/core/agents/reporting.ts`、`packages/core/wiki/template-refs.ts`、`packages/core/novel/requires-state.ts`、`packages/core/wiki/context.ts`、`packages/core/wiki/search.ts`、`packages/core/wiki/inject.ts`、`packages/core/agents/writer.ts`、`packages/core/agents/critic.ts`、`packages/core/agents/continuity.ts`、`packages/core/agents/planner.ts`、`packages/core/stages/planner-gate.ts`、`packages/core/orchestrator/director.ts` 已抽离；CLI 已补齐 `novel plan/draft/review/continuity`；`packages/core/i18n/resolve.ts`、`packages/core/stages/common.ts`（纯 stage 校验/摘要/门禁 helper）、`packages/core/stages/runtime.ts`、`packages/core/stages/bible.ts`、`packages/core/stages/outline.ts`、`packages/core/stages/beats.ts`、`packages/core/stages/choices.ts`（四个 stage runner）、`packages/core/commands/common.ts`（参数解析/StepResult/标签 helper）、`packages/core/agents/common.ts`（工具元数据/结果文本 helper）已抽离；剩余逐模块 adapter 化）
+- [~] 7 — 文档同步与发布（`docs/migration-v0.8.0.md` 迁移指南与 docs 索引已落地；`novel --version` / `-v`、CLI 版本测试、`novel write` CLI 集成测试、`npm run release:check` 预检脚本已落地并预检通过（v0.8.0）；剩余旧重复实现清理）

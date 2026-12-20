@@ -6,8 +6,13 @@ import { type BibleStageName, runNovelBible } from "../../extensions/stages/bibl
 import { runNovelChoices } from "../../extensions/stages/choices.ts"
 import type { ChoiceStage } from "../../extensions/stages/choices-corpus.ts"
 import { runNovelOutline } from "../../extensions/stages/outline.ts"
+import { createPiAgentDeps } from "../adapters/pi/agent-deps.ts"
 import { createPiModelRegistry } from "../adapters/pi/model-runtime.ts"
 import { createPiStageContext } from "../adapters/pi/stage-context.ts"
+import { runContinuityAgent } from "../core/agents/continuity.ts"
+import { runCriticAgent } from "../core/agents/critic.ts"
+import { runPlannerAgent } from "../core/agents/planner.ts"
+import { runWriterAgent } from "../core/agents/writer.ts"
 import { openInBrowser } from "../core/browser.ts"
 import { atomicWriteTextFile } from "../core/fs.ts"
 import { loadStagePrompt } from "../core/i18n/prompts.ts"
@@ -121,8 +126,15 @@ const STAGE_VALUE_OPTIONS = new Set([
 	"--tags",
 	"--chapter",
 	"--chapters",
+	"--scope",
+	"--input",
+	"--rubric",
+	"--mode",
+	"--character",
+	"--chapter-index",
 ])
-const STAGE_INLINE_RE = /^--(?:structure|premise|genre|tags|chapter|chapters)=/
+const STAGE_INLINE_RE =
+	/^--(?:structure|premise|genre|tags|chapter|chapters|scope|input|rubric|mode|character|chapter-index)=/
 
 function parseArgs(argv: readonly string[]): ParsedArgs {
 	const stageTokens: string[] = []
@@ -195,6 +207,10 @@ Usage:
   novel quality <chapter> [--repo <path>] [--config <path>] [--lang <en|zh>]
   novel approve <chapter> [--repo <path>]
   novel write [--repo <path>] [--lang <en|zh>]
+  novel plan <chapter> [--chapters <n>] [--scope "..."] [--repo <path>] [--config <path>]
+  novel draft <chapter> [--input "..."] [--repo <path>] [--config <path>]
+  novel review <chapter> [--rubric "..."] [--repo <path>] [--config <path>]
+  novel continuity <query> [--mode inspect|investigate|refresh] [--character <id>] [--repo <path>]
   novel bible [--world|--politics|--characters] [--repo <path>] [--config <path>] [--lang <en|zh>]
   novel outline [--structure <id>] [--premise "..."] [--repo <path>] [--config <path>]
   novel beats [--chapter <n>|--chapters <n>] [--repo <path>] [--config <path>]
@@ -573,6 +589,75 @@ async function runChoices(args: ParsedArgs): Promise<number> {
 	return 0
 }
 
+async function runPlan(args: ParsedArgs): Promise<number> {
+	const chapter = requireChapter(args)
+	const options = parseStageTokens(args.stageTokens)
+	const lang = chapterLanguage(args.repo, chapter, args.language)
+	const chapters = parsePositiveInt(options.values.get("--chapters"), "--chapters")
+	const deps = await createPiAgentDeps(args.repo, args.config, (message) => out(message))
+	const result = await runPlannerAgent(deps, {
+		chapterId: chapter,
+		...(chapters !== undefined ? { chapters } : {}),
+		...(options.values.get("--scope") ? { scope: options.values.get("--scope") } : {}),
+		language: lang,
+	})
+	out(result.text)
+	return 0
+}
+
+async function runDraft(args: ParsedArgs): Promise<number> {
+	const chapter = requireChapter(args)
+	const options = parseStageTokens(args.stageTokens)
+	const lang = chapterLanguage(args.repo, chapter, args.language)
+	const deps = await createPiAgentDeps(args.repo, args.config, (message) => out(message))
+	const result = await runWriterAgent(deps, {
+		chapterId: chapter,
+		...(options.values.get("--input") ? { input: options.values.get("--input") } : {}),
+		language: lang,
+	})
+	out(result.text)
+	return 0
+}
+
+async function runReview(args: ParsedArgs): Promise<number> {
+	const chapter = requireChapter(args)
+	const options = parseStageTokens(args.stageTokens)
+	const lang = chapterLanguage(args.repo, chapter, args.language)
+	const deps = await createPiAgentDeps(args.repo, args.config, (message) => out(message))
+	const result = await runCriticAgent(deps, {
+		chapterId: chapter,
+		...(options.values.get("--rubric") ? { rubric: options.values.get("--rubric") } : {}),
+		language: lang,
+	})
+	out(result.text)
+	return 0
+}
+
+async function runContinuity(args: ParsedArgs): Promise<number> {
+	const query = args.chapter?.trim()
+	if (!query) throw new Error("continuity query is required")
+	const options = parseStageTokens(args.stageTokens)
+	const mode = options.values.get("--mode")
+	if (mode && !["inspect", "investigate", "refresh"].includes(mode)) {
+		throw new Error(`--mode must be inspect, investigate, or refresh: ${mode}`)
+	}
+	const chapterIndex = parsePositiveInt(options.values.get("--chapter-index"), "--chapter-index")
+	const result = await runContinuityAgent(
+		{ cwd: args.repo, notify: (message) => out(message) },
+		{
+			query,
+			...(mode ? { mode: mode as "inspect" | "investigate" | "refresh" } : {}),
+			...(options.values.get("--character")
+				? { character: options.values.get("--character") }
+				: {}),
+			...(chapterIndex !== undefined ? { chapterIndex } : {}),
+			language: args.language ?? "en",
+		},
+	)
+	out(result.text)
+	return 0
+}
+
 async function runWrite(args: ParsedArgs): Promise<number> {
 	const result = await writeNextChapter(args.repo)
 	const step: StepResult = {
@@ -625,6 +710,10 @@ async function run(argv: readonly string[]): Promise<number> {
 	if (args.command === "quality") return runQuality(args)
 	if (args.command === "approve") return runApprove(args)
 	if (args.command === "write") return runWrite(args)
+	if (args.command === "plan") return runPlan(args)
+	if (args.command === "draft") return runDraft(args)
+	if (args.command === "review") return runReview(args)
+	if (args.command === "continuity") return runContinuity(args)
 	if (args.command === "bible") return runBible(args)
 	if (args.command === "outline") return runOutline(args)
 	if (args.command === "beats") return runBeats(args)
