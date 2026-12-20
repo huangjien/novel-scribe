@@ -9,7 +9,7 @@
 - **Name:** pi-novel-scribe — Pi extension for autonomous long-form novel writing
 - **Runtime:** [Pi](https://github.com/earendil-works/pi) v1.4.0 (peer deps declared `"*"`; typecheck + tests run against the 1.4.0 type doubles)
 - **Language:** TypeScript (erasable syntax only — see [Conventions](#conventions))
-- **Status:** v0.1 through v0.5 milestones complete (15 phases + v0.5 upstream authoring stages per ADR-0014 Q39–Q45: `/novel bible`, `/novel outline`, `/novel beats`, `/novel choices`, `lookup_wst_prompt`, rolling recap, prompt evals). Q1–Q54 locked; 645/645 tests passing. **v0.8.0:** pstack-style product migration in progress (ADR-0016 Q48–Q54).
+- **Status:** v0.1 through v0.5 milestones complete (15 phases + v0.5 upstream authoring stages per ADR-0014 Q39–Q45: `/novel bible`, `/novel outline`, `/novel beats`, `/novel choices`, `lookup_wst_prompt`, rolling recap, prompt evals). Q1–Q54 locked; 660/660 tests passing. **v0.8.0:** pstack-style product migration in progress (ADR-0016 Q48–Q54).
 - **Primary principle:** Pi is the runtime; the extension provides novel-specific orchestration. The author remains the final authority on canon.
 
 ## Where to look
@@ -157,7 +157,7 @@ pi-novel-scribe/
 ├── scripts/prompt-eval.ts      # two-layer prompt eval (npm run eval / eval:judge)
 ├── evals/                      # prompt eval cases, envelope snapshots, report.yaml
 │
-├── tests/                      # 65 vitest spec files (645 tests)
+├── tests/                      # 69 vitest spec files (660 tests)
 │   └── _helpers/               # fakePi.ts (captures registered tools), fakeChild.ts (EventEmitter-based spawn),
 │                               #   wikiFixture.ts (shared FTS5 SQLite fixture for wiki packet tests)
 │
@@ -221,7 +221,7 @@ These come from `~/.copilot/copilot-instructions.md` and apply unless this file 
 ## Project status
 
 - **Shipped (v0.1–v0.4, 15 phases):** design lock + substrate, 5 agents, workflow engine, tmux widget, LLM wiki (BM25 + embedding retrieval), i18n (en + zh), wiki-first context, multi-chapter planning, sample novel + CI smoke, writer frontmatter safety, embedding retrieval eval, prompt improvement (10 files → wst structural template).
-- **Shipped (v0.5, ADR-0014 Q39–Q45):** `lookup_wst_prompt` with language fallback and soft misses; `/novel bible` (world / politics / characters + gated `world-truth.yaml`); `/novel outline` (structure + snowflake prompt + `story-lines.yaml`); `/novel beats` + opt-in planner gate; `/novel choices` (tropes + plot); rolling `story/recap.md`; two-layer prompt eval; orphan-prompt registry test; 7 new CONTEXT.md terms; Continuity `arc.yaml` stage validation (plans record `character_states`, Continuity compares against current `arc.yaml.stage`); local-first wiki ranking with opt-in LLM rerank and in-process wiki/continuity caches (ADR-0015 Q46–Q47). 645/645 tests passing. Full log in [.planning/STATE.md](.planning/STATE.md).
+- **Shipped (v0.5, ADR-0014 Q39–Q45):** `lookup_wst_prompt` with language fallback and soft misses; `/novel bible` (world / politics / characters + gated `world-truth.yaml`); `/novel outline` (structure + snowflake prompt + `story-lines.yaml`); `/novel beats` + opt-in planner gate; `/novel choices` (tropes + plot); rolling `story/recap.md`; two-layer prompt eval; orphan-prompt registry test; 7 new CONTEXT.md terms; Continuity `arc.yaml` stage validation (plans record `character_states`, Continuity compares against current `arc.yaml.stage`); local-first wiki ranking with opt-in LLM rerank and in-process wiki/continuity caches (ADR-0015 Q46–Q47). 660/660 tests passing. Full log in [.planning/STATE.md](.planning/STATE.md).
 - **Pending (v0.5+):** subagent split (ADR-0005), archetype corpus connection, real-network judge providers. Approval-level wording reconciled with `CONTEXT.md` Q8.
 
 > **Design contracts:** `docs/adr/0006-llm-wiki.md` (wiki), `docs/adr/0007-multilingual.md` (i18n), `docs/adr/0008-wiki-first-context.md` (packet injection, amends ADR-0006 §6), `docs/adr/0009-multi-chapter-planning.md` (batch planning), `docs/adr/0010-sample-novel-and-ci-smoke.md` (sample + offscreen smoke), `docs/adr/0011-multi-chapter-tool-param.md` (tool param), `docs/adr/0012-v0-3-writer-safety-and-embedding-eval.md` (v0.3, Q28–Q32), `docs/adr/0013-v0-4-prompt-improvement.md` (v0.4 scope, Q33–Q38), `docs/adr/0014-upstream-authoring-stages.md` (v0.5, Q39–Q45), `docs/adr/0015-local-first-wiki-ranking-and-caches.md` (Q46–Q47), `docs/plans/2026-12-20-upstream-authoring-stages-design.md` (v0.5 design), `docs/phase-7/README.md` (tmux/UI stance).

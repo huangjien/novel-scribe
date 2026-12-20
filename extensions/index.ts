@@ -5,6 +5,7 @@ import { registerContinuityAgent } from "./agents/continuity.ts"
 import { registerCriticAgent } from "./agents/critic.ts"
 import { registerPlannerAgent } from "./agents/planner.ts"
 import { registerWriterAgent } from "./agents/writer.ts"
+import { handleNovelApprove, parseApproveArgs } from "./commands/novel-approve.ts"
 import { handleNovelBeats, parseBeatsArgs } from "./commands/novel-beats.ts"
 import { handleNovelBible, parseBibleArgs } from "./commands/novel-bible.ts"
 import { handleNovelChoices, parseChoicesArgs } from "./commands/novel-choices.ts"
@@ -23,6 +24,7 @@ import { registerBibleTool } from "./tools/bible.ts"
 import { registerChoicesTool } from "./tools/choices.ts"
 import { registerLookupWstPromptTool } from "./tools/lookup-wst-prompt.ts"
 import { registerOutlineTool } from "./tools/outline.ts"
+import { registerQualityTool } from "./tools/quality.ts"
 import { registerWikiSearchTool } from "./tools/wiki-search.ts"
 
 const ROUTE_PATH = "config/route.yaml"
@@ -86,6 +88,7 @@ export default function (pi: ExtensionAPI): void {
 	registerOutlineTool(pi)
 	registerBeatsTool(pi)
 	registerChoicesTool(pi)
+	registerQualityTool(pi)
 }
 
 function registerCanonTools(pi: ExtensionAPI): void {
@@ -225,6 +228,14 @@ async function runExplicitNovelSubcommand(
 				stages: args.stages,
 				genre: args.genre,
 				tags: args.tags,
+				language: args.language ?? langFlag,
+			})
+			return true
+		}
+		case "approve": {
+			const args = parseApproveArgs(rest)
+			await handleNovelApprove(ctx, {
+				chapter: args.chapter,
 				language: args.language ?? langFlag,
 			})
 			return true

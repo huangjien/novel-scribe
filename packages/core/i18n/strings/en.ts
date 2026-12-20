@@ -150,6 +150,17 @@ export const TOOL_STRINGS_EN: Readonly<Record<string, ToolStrings>> = {
 			"delegate_to_choices requires story/premise.md before any LLM call, writes story/choices/tropes.yaml.draft and plot.yaml.draft, and opens the editor gate; if a draft rolls back, it stops the run and does not auto-retry.",
 		],
 	},
+	delegate_to_quality: {
+		label: "Quality",
+		description:
+			"Score a chapter with the configured QC model, write state/quality/chapter-NNNN.yaml, enforce producer/QC model separation, and emit a step HTML result.",
+		promptSnippet: "Run quality control scoring with a model distinct from the producer.",
+		promptGuidelines: [
+			"Use delegate_to_quality to score a chapter before approval; producer and QC models must resolve to different provider/models.",
+			"Set chapter_id to the 4-digit chapter id (for example 0001).",
+			"Quality reports are written to state/quality/ and mirrored in state/project-status.yaml.",
+		],
+	},
 }
 
 export const STATUS_DISPLAY_EN: Readonly<Record<WorkflowStatus, string>> = {
@@ -175,6 +186,7 @@ export const HELP_TEXT_EN = `Available subcommands:
                                            — author chapter beat sheets through editor gates.
   /novel choices [--tropes|--plot] [--genre <g>] [--tags a,b] [--lang=<en|zh>]
                                            — author trope and plot-structure choices through editor gates.
+  /novel approve <chapter>                 — approve a chapter after a passing QC report.
   /novel help                              — show this message.
   /novel <anything>                        — LLM tool loop (run_director → delegate_to_<primary>).
 
@@ -187,6 +199,7 @@ Built-in agent tools:
   delegate_to_outline      — author the story outline + story lines via editor gates (ADR-0014).
   delegate_to_beats        — author chapter beat sheets via editor gates (ADR-0014).
   delegate_to_choices      — author trope and plot-structure choices via editor gates (ADR-0014).
+  delegate_to_quality      — score a chapter with the QC model (ADR-0016).
   run_director             — route-table router (ADR-0004).
   canon_propose            — propose a Canon Change (Phase 5).
   canon_approve            — editor-as-gate for a Canon Change draft (Phase 6.6).

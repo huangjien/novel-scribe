@@ -1,4 +1,4 @@
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent"
 import { Type } from "typebox"
 import {
 	DEFAULT_LANGUAGE,
@@ -13,6 +13,7 @@ import { extractChapterNumberFromPath } from "../stages/planner-gate.ts"
 import * as wikiCtx from "../wiki/context.ts"
 import { applyStatus, mergeProseIntoChapter } from "../workflow/status.ts"
 import * as common from "./common.ts"
+import { emitAgentStep } from "./reporting.ts"
 
 export { isDraftable }
 export function registerWriterAgent(pi: ExtensionAPI): void {
@@ -60,6 +61,7 @@ export function registerWriterAgent(pi: ExtensionAPI): void {
 				summarizeProseForRecap(finalProse),
 			)
 			const wordCount = finalProse.split(/\s+/).length
+			await emitWriterStep(ctx, scene, wordCount, recapPath)
 			const statusLabel = statusDisplay(lang, "human_editing")
 			const text =
 				lang === "zh"
@@ -77,6 +79,31 @@ export function registerWriterAgent(pi: ExtensionAPI): void {
 		},
 	})
 }
+async function emitWriterStep(
+	ctx: ExtensionContext,
+	scene: SceneContext,
+	wordCount: number,
+	recapPath: string | null,
+): Promise<void> {
+	await emitAgentStep(ctx, {
+		repoPath: scene.novelRepo,
+		step: "draft",
+		status: "ok",
+		summary: `Drafted ${wordCount} words for chapter ${scene.chapterNumber ?? "?"}`,
+		artifacts: [
+			{ path: scene.chapterPath, kind: "markdown" },
+			...(recapPath ? [{ path: recapPath, kind: "markdown" as const }] : []),
+		],
+		sections: [
+			{
+				heading: "Draft",
+				body: `words: ${wordCount}\npov: ${scene.pov ?? "-"}\nstatus: human_editing`,
+			},
+		],
+		nextActions: ["delegate_to_critic", "/novel approve <chapter>"],
+	})
+}
+
 function buildWriterUserMessage(
 	scene: SceneContext,
 	wiki: { wikiReferences?: unknown; wikiWarning?: string | null },

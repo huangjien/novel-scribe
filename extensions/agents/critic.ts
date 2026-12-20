@@ -1,14 +1,17 @@
 import { readFileSync, writeFileSync } from "node:fs"
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent"
 import * as yaml from "js-yaml"
 import { Type } from "typebox"
 import { type Language, localizedError, resolveLanguage } from "../i18n/index.ts"
-import { composeCriticContext } from "../novel/critic-context.ts"
+import { type CriticContext, composeCriticContext } from "../novel/critic-context.ts"
 import { extractYamlBlock } from "../novel/yaml-extract.ts"
+import { resolveNovelRepo } from "../state/path-resolver.ts"
 import { CRITIC_TABLES, criticWikiQuery, injectWikiReferences } from "../wiki/context.ts"
 import { WIKI_TABLES } from "../wiki/schema.ts"
 import { parseFrontmatter, serializeFrontmatter } from "../workflow/status.ts"
 import * as common from "./common.ts"
+import { emitAgentStep } from "./reporting.ts"
+
 export type CriticPatternRef = { readonly table: (typeof WIKI_TABLES)[number]; readonly id: string }
 export interface CriticIssue {
 	readonly category: string
@@ -24,6 +27,7 @@ export interface CriticReview {
 	readonly atChapter: number | null
 	readonly reviewedAt: string
 }
+
 export function registerCriticAgent(pi: ExtensionAPI): void {
 	pi.registerTool({
 		...common.toolMeta("delegate_to_critic"),
@@ -45,21 +49,14 @@ export function registerCriticAgent(pi: ExtensionAPI): void {
 				{ tables: CRITIC_TABLES, language: lang },
 			)
 			const payload = { ...context, ...wiki }
-			const closing =
-				lang === "zh"
-					? "请仅以 ```yaml 围栏的 YAML 审阅块返回。"
-					: "Return ONLY a YAML review block between ```yaml fences."
-			const userMessage = `Working language: ${lang}\nReview request:\n\`\`\`\n${JSON.stringify(payload, null, 2)}\n\`\`\`\n${wiki.wikiWarning ? `\nWarning: ${wiki.wikiWarning}` : ""}\n${params.rubric ? `\nRubric: ${params.rubric}\n` : ""}\n${closing}`
+			const userMessage = buildCriticUserMessage(lang, payload, wiki.wikiWarning, params.rubric)
 			const text = await common.completeAgentText(ctx, model, "critic", lang, userMessage)
 			const review = parseCriticYamlResponse(text, lang, params.chapter_id)
 			const { frontmatter, body } = parseFrontmatter(readFileSync(context.chapterPath, "utf8"))
 			const yamlFrontmatter = serializeFrontmatter({ ...frontmatter, review })
 			writeFileSync(context.chapterPath, `${yamlFrontmatter}\n\n${body}`, "utf8")
-			const summary = review.summary || (lang === "zh" ? "（无）" : "(none)")
-			const message =
-				lang === "zh"
-					? `已审阅第 ${context.chapterNumber ?? "?"} 章：${review.issues.length} 个问题。摘要：${summary}`
-					: `Reviewed chapter ${context.chapterNumber ?? "?"}: ${review.issues.length} issue(s). Summary: ${summary}`
+			await emitCriticReview(ctx, context, review)
+			const message = formatCriticMessage(context.chapterNumber, review, lang)
 			return common.textResult(message, {
 				chapterPath: context.chapterPath,
 				review,
@@ -68,6 +65,58 @@ export function registerCriticAgent(pi: ExtensionAPI): void {
 		},
 	})
 }
+
+function buildCriticUserMessage(
+	lang: Language,
+	payload: Record<string, unknown>,
+	wikiWarning: string | null | undefined,
+	rubric: string | undefined,
+): string {
+	const closing =
+		lang === "zh"
+			? "请仅以 ```yaml 围栏的 YAML 审阅块返回。"
+			: "Return ONLY a YAML review block between ```yaml fences."
+	const warningLine = wikiWarning ? `\nWarning: ${wikiWarning}` : ""
+	const rubricLine = rubric ? `\nRubric: ${rubric}\n` : ""
+	return `Working language: ${lang}\nReview request:\n\`\`\`\n${JSON.stringify(payload, null, 2)}\n\`\`\`\n${warningLine}${rubricLine}\n${closing}`
+}
+
+async function emitCriticReview(
+	ctx: ExtensionContext,
+	context: CriticContext,
+	review: CriticReview,
+): Promise<void> {
+	await emitAgentStep(ctx, {
+		repoPath: resolveNovelRepo(ctx.cwd).path,
+		step: "review",
+		status: review.issues.length > 0 ? "waiting_for_author" : "ok",
+		summary: `Reviewed chapter ${context.chapterNumber ?? "?"}: ${review.issues.length} issue(s)`,
+		artifacts: [{ path: context.chapterPath, kind: "markdown" }],
+		sections: [
+			{ heading: "Summary", body: review.summary || "(none)" },
+			{
+				heading: "Issues",
+				body:
+					review.issues
+						.map((issue) => `[${issue.severity}] ${issue.category}: ${issue.recommendation}`)
+						.join("\n") || "(none)",
+			},
+		],
+		nextActions: ["delegate_to_quality", "/novel approve <chapter>"],
+	})
+}
+
+function formatCriticMessage(
+	chapterNumber: number | null,
+	review: CriticReview,
+	lang: Language,
+): string {
+	const summary = review.summary || (lang === "zh" ? "（无）" : "(none)")
+	return lang === "zh"
+		? `已审阅第 ${chapterNumber ?? "?"} 章：${review.issues.length} 个问题。摘要：${summary}`
+		: `Reviewed chapter ${chapterNumber ?? "?"}: ${review.issues.length} issue(s). Summary: ${summary}`
+}
+
 function coercePatternRef(raw: unknown): CriticPatternRef | null {
 	if (typeof raw !== "object" || raw === null) return null
 	const table = "table" in raw ? raw.table : undefined

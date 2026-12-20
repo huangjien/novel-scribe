@@ -10,6 +10,7 @@ import * as plannerGate from "../stages/planner-gate.ts"
 import * as wikiContext from "../wiki/context.ts"
 import * as status from "../workflow/status.ts"
 import * as common from "./common.ts"
+import { emitAgentStep } from "./reporting.ts"
 
 export { extractYamlBlock }
 
@@ -221,6 +222,15 @@ async function runSinglePlanner(
 		lang,
 	)
 	persistPlannerPlan(request.chapterPath, plan)
+	await emitAgentStep(ctx, {
+		repoPath: request.novelRepo,
+		step: "plan",
+		status: "ok",
+		summary: `Plan written for chapter ${request.chapterNumber ?? "?"}`,
+		artifacts: [{ path: request.chapterPath, kind: "markdown" }],
+		sections: [{ heading: "Plan", body: JSON.stringify(plan, null, 2).slice(0, 2000) }],
+		nextActions: ["delegate_to_writer"],
+	})
 	const statusLabel = i18n.statusDisplay(lang, "planned")
 	const planMsg =
 		lang === "zh"
@@ -299,6 +309,21 @@ async function runBatchPlanner(
 	})
 	const details: Details = { chapterPaths: batchPaths, persisted, failed, language: lang }
 	if (failed.length > 0) details.warning = i18n.errorMessage(lang, "plan_block_validation_failed")
+	await emitAgentStep(ctx, {
+		repoPath: batch.novelRepo,
+		step: "plan",
+		status: failed.length > 0 ? "waiting_for_author" : "ok",
+		summary: `Batch plan: ${persisted.length} written, ${failed.length} failed`,
+		artifacts: persisted.map((path) => ({ path, kind: "markdown" as const })),
+		sections: [
+			{ heading: "Persisted", body: persisted.join("\n") || "(none)" },
+			{
+				heading: "Failed",
+				body: failed.map((item) => `${item.chapterPath}: ${item.reason}`).join("\n") || "(none)",
+			},
+		],
+		nextActions: ["delegate_to_writer"],
+	})
 	const failZh = failed.length > 0 ? `，${failed.length} 个验证失败` : ""
 	const failEn = failed.length > 0 ? `, ${failed.length} failed validation` : ""
 	const statusLabel = i18n.statusDisplay(lang, "planned")

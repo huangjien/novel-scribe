@@ -2,9 +2,10 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
 import { Type } from "typebox"
 import { type Language, resolveLanguage } from "../i18n/index.ts"
 import * as continuity from "../novel/continuity.ts"
-import type { RefreshResult } from "../novel/continuity-refresh.ts"
+import { type RefreshResult, refreshCharacterBeliefs } from "../novel/continuity-refresh.ts"
 import { resolveNovelRepo } from "../state/path-resolver.ts"
 import { languageParam, textResult, toolMeta } from "./common.ts"
+import { emitAgentStep } from "./reporting.ts"
 
 type Mode = "inspect" | "investigate" | "refresh"
 interface ContinuityParams {
@@ -49,9 +50,18 @@ export function registerContinuityAgent(pi: ExtensionAPI): void {
 			} else if (mode === "investigate") {
 				summary = handleInvestigate(novelRepo, chapterIndex, lang)
 			} else {
-				const { refreshCharacterBeliefs } = await import("../novel/continuity-refresh.ts")
 				summary = describeRefresh(lang, refreshCharacterBeliefs(novelRepo, { language: lang }))
 			}
+			await emitAgentStep(ctx, {
+				repoPath: novelRepo,
+				step: "continuity",
+				status: "ok",
+				summary,
+				artifacts:
+					mode === "refresh" ? [{ path: "state/character-beliefs.yaml", kind: "yaml" }] : [],
+				sections: [{ heading: mode, body: summary }],
+				nextActions: mode === "refresh" ? ["/novel status rebuild"] : [],
+			})
 			return textResult(summary, { mode, character, chapterIndex, language: lang })
 		},
 	})

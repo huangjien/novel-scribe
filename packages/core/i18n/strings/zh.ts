@@ -149,6 +149,17 @@ export const TOOL_STRINGS_ZH: Readonly<Record<string, ToolStrings>> = {
 			"delegate_to_choices 在调用 LLM 之前要求 story/premise.md，会写出 story/choices/tropes.yaml.draft 与 plot.yaml.draft 并打开编辑器门禁；若草稿被回滚，会停止本次运行且不自动重试。",
 		],
 	},
+	delegate_to_quality: {
+		label: "质量审查",
+		description:
+			"使用配置的 QC 模型对章节评分，写入 state/quality/chapter-NNNN.yaml，强制 producer/QC 模型隔离，并输出步骤 HTML。",
+		promptSnippet: "使用与生产模型不同的模型执行质量控制评分。",
+		promptGuidelines: [
+			"在批准章节前使用 delegate_to_quality 评分；producer 与 QC 必须解析为不同的 provider/model。",
+			"将 chapter_id 设为四位章节 ID（例如 0001）。",
+			"质量报告写入 state/quality/，并同步到 state/project-status.yaml。",
+		],
+	},
 }
 
 export const STATUS_DISPLAY_ZH: Readonly<Record<WorkflowStatus, string>> = {
@@ -174,6 +185,7 @@ export const HELP_TEXT_ZH = `可用子命令：
                                          — 通过编辑器门禁撰写章节拍表。
   /novel choices [--tropes|--plot] [--genre <g>] [--tags a,b] [--lang=<en|zh>]
                                          — 通过编辑器门禁撰写套路与剧情结构选择。
+  /novel approve <章节>                   — 质量审查通过后批准章节。
   /novel help                            — 显示此消息。
   /novel <任意内容>                       — LLM 工具循环（run_director → delegate_to_<primary>）。
 
@@ -186,6 +198,7 @@ export const HELP_TEXT_ZH = `可用子命令：
   delegate_to_outline      — 通过编辑器门禁撰写故事大纲与故事线（ADR-0014）。
   delegate_to_beats        — 通过编辑器门禁撰写章节拍表（ADR-0014）。
   delegate_to_choices      — 通过编辑器门禁撰写套路与剧情结构选择（ADR-0014）。
+  delegate_to_quality      — 使用 QC 模型对章节评分（ADR-0016）。
   run_director             — 路由表调度器（ADR-0004）。
   canon_propose            — 提议规范变更（第 5 阶段）。
   canon_approve            — 规范变更草稿的编辑器关卡（第 6.6 阶段）。

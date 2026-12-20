@@ -34,8 +34,8 @@ const REQUIRED_SECTIONS = {
 } as const
 
 describe("stage prompt registry", () => {
-	it("exposes the four upstream stage names in order", () => {
-		expect(STAGE_NAMES).toEqual(["bible", "outline", "beats", "choices"])
+	it("exposes the upstream stage names in order", () => {
+		expect(STAGE_NAMES).toEqual(["bible", "outline", "beats", "choices", "quality"])
 	})
 
 	it("loads the English bible prompt with all eight sections", () => {
@@ -152,6 +152,16 @@ describe("stage prompt registry", () => {
 
 	it("keeps the Chinese choices prompt distinct from English", () => {
 		expect(loadStagePrompt("choices", "zh")).not.toBe(loadStagePrompt("choices", "en"))
+	})
+
+	it("loads the quality prompts with all eight sections in both languages", () => {
+		for (const lang of ["en", "zh"] as const) {
+			const content = loadStagePrompt("quality", lang)
+			for (const section of REQUIRED_SECTIONS[lang]) {
+				expect(content.includes(section), `${lang}: missing "${section}"`).toBe(true)
+			}
+			expect(content).toContain("axes:")
+		}
 	})
 
 	it("throws for an unknown stage", () => {

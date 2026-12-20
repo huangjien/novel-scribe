@@ -52,7 +52,10 @@ export function makeFakePi(): FakePi {
 export interface FakeCtxOverrides {
 	readonly cwd?: string
 	readonly model?: unknown
-	readonly modelRegistry?: { complete: (...args: unknown[]) => Promise<unknown> }
+	readonly modelRegistry?: {
+		complete: (...args: unknown[]) => Promise<unknown>
+		find?: (provider: string, model: string) => unknown
+	}
 	readonly ui?: {
 		notify: (msg: string, kind?: string) => void
 		setWidget: (...args: unknown[]) => void

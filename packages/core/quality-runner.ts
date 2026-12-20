@@ -10,6 +10,7 @@ import {
 	resolveRolePair,
 	writeQualityReport,
 } from "./quality.ts"
+import type { QualityCallResult } from "./quality-response.ts"
 import { rebuildProjectStatus } from "./status.ts"
 
 export interface QualityCallRequest {
@@ -18,13 +19,6 @@ export interface QualityCallRequest {
 	readonly qcModel: ModelRef
 	readonly chapter: string
 	readonly content: string
-}
-
-export interface QualityCallResult {
-	readonly axes: unknown
-	readonly issues?: readonly unknown[]
-	readonly evidence?: readonly unknown[]
-	readonly promptHash?: string
 }
 
 export type QualityCaller = (request: QualityCallRequest) => Promise<QualityCallResult>

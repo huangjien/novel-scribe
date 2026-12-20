@@ -224,7 +224,7 @@ schema_version: 1
 roles:
   producer:
     provider: deepseek
-    model: deepseek-chat
+    model: deepseek-v4-pro
   qc:
     provider: openai
     model: gpt-4.1-mini
@@ -251,7 +251,7 @@ roles:
 schema_version: 1
 chapter: "0001"
 rubric_version: 1
-producer_model: { provider: deepseek, model: deepseek-chat }
+producer_model: { provider: deepseek, model: deepseek-v4-pro }
 qc_model: { provider: openai, model: gpt-4.1-mini }
 prompt_hash: sha256:...
 axes:

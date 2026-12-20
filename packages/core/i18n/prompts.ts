@@ -8,7 +8,7 @@ const PROMPTS_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", ".."
 export const AGENT_NAMES = ["director", "planner", "writer", "critic", "continuity"] as const
 export type AgentName = (typeof AGENT_NAMES)[number]
 
-export const STAGE_NAMES = ["bible", "outline", "beats", "choices"] as const
+export const STAGE_NAMES = ["bible", "outline", "beats", "choices", "quality"] as const
 export type StageName = (typeof STAGE_NAMES)[number]
 
 function langDir(lang: Language): string {

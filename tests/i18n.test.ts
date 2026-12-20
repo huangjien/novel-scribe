@@ -174,7 +174,7 @@ describe("toolStrings", () => {
 		expect(s.label).toBe("totally_made_up_tool")
 	})
 
-	it("covers all 11 tools in both languages", () => {
+	it("covers all 12 tools in both languages", () => {
 		const tools = [
 			"wiki_search",
 			"lookup_wst_prompt",
@@ -187,6 +187,7 @@ describe("toolStrings", () => {
 			"delegate_to_outline",
 			"delegate_to_beats",
 			"delegate_to_choices",
+			"delegate_to_quality",
 		]
 		for (const tool of tools) {
 			expect(toolStrings("en", tool).label).toBeTruthy()
@@ -255,6 +256,7 @@ describe("zh string tables (extensions/i18n/strings/zh.ts)", () => {
 			"delegate_to_outline",
 			"delegate_to_beats",
 			"delegate_to_choices",
+			"delegate_to_quality",
 		]
 		expect(Object.keys(TOOL_STRINGS_ZH).sort()).toEqual([...expectedTools].sort())
 
