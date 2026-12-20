@@ -303,3 +303,18 @@ describe("continuity.ts — uncovered guards", () => {
 		expect(findDivergences(sandbox)).toEqual([])
 	})
 })
+
+describe("parseScenesFromBody — marker isolation (Q5)", () => {
+	it("does not let an id-only marker absorb a later marker's pov", () => {
+		const body = "@scene id=orphan\nprose continues\n@scene id=s1 pov=sara"
+		expect(parseScenesFromBody(body)).toEqual([{ id: "s1", pov: "sara" }])
+	})
+
+	it("keeps markers isolated even when another marker's pov precedes an id", () => {
+		const body = "@scene id=s1 pov=sara\nmid\n@scene id=s2 pov=miguel"
+		expect(parseScenesFromBody(body)).toEqual([
+			{ id: "s1", pov: "sara" },
+			{ id: "s2", pov: "miguel" },
+		])
+	})
+})

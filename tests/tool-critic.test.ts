@@ -128,3 +128,137 @@ issues:
 		expect(result.details.review.issues).toHaveLength(0)
 	})
 })
+
+describe("delegate_to_critic — error paths", () => {
+	function makeTool() {
+		const pi = makeFakePi()
+		registerCriticAgent(pi)
+		return pi.get("delegate_to_critic")
+	}
+
+	it("throws when no model is bound to the session", async () => {
+		const tool = makeTool()
+		const chapterPath = join(tmpDir, "0001.md")
+		writeFileSync(chapterPath, `---\nchapter: 1\nstatus: drafted\n---\n\nBody.`, "utf8")
+		await expect(
+			tool.execute(
+				"c",
+				{ chapter_id: chapterPath },
+				undefined,
+				undefined,
+				makeFakeCtx({ cwd: tmpDir }),
+			),
+		).rejects.toThrow(/no active model/i)
+	})
+
+	it("throws when the LLM returns no YAML block", async () => {
+		const tool = makeTool()
+		const chapterPath = join(tmpDir, "0001.md")
+		writeFileSync(chapterPath, `---\nchapter: 1\nstatus: drafted\n---\n\nBody.`, "utf8")
+		const ctx = makeFakeCtx({
+			cwd: tmpDir,
+			model: { id: "m" },
+			modelRegistry: {
+				complete: vi.fn().mockResolvedValue({ content: [{ type: "text", text: "looks fine" }] }),
+			},
+		})
+		await expect(
+			tool.execute("c", { chapter_id: chapterPath }, undefined, undefined, ctx),
+		).rejects.toThrow(/no ```yaml fenced review block/)
+	})
+
+	it("throws on malformed YAML and on non-object YAML", async () => {
+		const tool = makeTool()
+		const chapterPath = join(tmpDir, "0001.md")
+		writeFileSync(chapterPath, `---\nchapter: 1\nstatus: drafted\n---\n\nBody.`, "utf8")
+
+		const malformed = makeFakeCtx({
+			cwd: tmpDir,
+			model: { id: "m" },
+			modelRegistry: {
+				complete: vi
+					.fn()
+					.mockResolvedValue({ content: [{ type: "text", text: "```yaml\n\t- [unclosed\n```" }] }),
+			},
+		})
+		await expect(
+			tool.execute("c", { chapter_id: chapterPath }, undefined, undefined, malformed),
+		).rejects.toThrow(/YAML parse error/)
+
+		const scalar = makeFakeCtx({
+			cwd: tmpDir,
+			model: { id: "m" },
+			modelRegistry: {
+				complete: vi
+					.fn()
+					.mockResolvedValue({ content: [{ type: "text", text: "```yaml\n42\n```" }] }),
+			},
+		})
+		await expect(
+			tool.execute("c", { chapter_id: chapterPath }, undefined, undefined, scalar),
+		).rejects.toThrow(/not an object/)
+	})
+
+	it("drops invalid issue entries and coerces a non-string summary to empty", async () => {
+		const tool = makeTool()
+		const chapterPath = join(tmpDir, "0001.md")
+		writeFileSync(chapterPath, `---\nchapter: 1\nstatus: drafted\n---\n\nBody.`, "utf8")
+		const reviewText = [
+			"```yaml",
+			"issues:",
+			"  - category: pacing",
+			"    severity: high",
+			'    evidence: "quoted"',
+			'    impact: "reader impact"',
+			'    recommendation: "cut it"',
+			"  - just-a-string",
+			"  - category: pacing",
+			"    severity: high",
+			"    # missing evidence/impact/recommendation",
+			"summary: 7",
+			"```",
+		].join("\n")
+		const ctx = makeFakeCtx({
+			cwd: tmpDir,
+			model: { id: "m" },
+			modelRegistry: {
+				complete: vi.fn().mockResolvedValue({ content: [{ type: "text", text: reviewText }] }),
+			},
+		})
+		const result = (await tool.execute(
+			"c",
+			{ chapter_id: chapterPath },
+			undefined,
+			undefined,
+			ctx,
+		)) as { details: { review: { issues: readonly unknown[]; summary: string } } }
+
+		expect(result.details.review.issues).toHaveLength(1)
+		expect(result.details.review.summary).toBe("")
+	})
+
+	it("survives a chapter whose frontmatter is unparseable", async () => {
+		const tool = makeTool()
+		const chapterPath = join(tmpDir, "0001.md")
+		writeFileSync(chapterPath, "---\n\t- [unclosed\n---\n\nBody.", "utf8")
+		const ctx = makeFakeCtx({
+			cwd: tmpDir,
+			model: { id: "m" },
+			modelRegistry: {
+				complete: vi.fn().mockResolvedValue({
+					content: [{ type: "text", text: "```yaml\nsummary: ok\nissues: []\n```" }],
+				}),
+			},
+		})
+		const result = (await tool.execute(
+			"c",
+			{ chapter_id: chapterPath },
+			undefined,
+			undefined,
+			ctx,
+		)) as { details: { review: { summary: string } } }
+		expect(result.details.review.summary).toBe("ok")
+		const updated = readFileSync(chapterPath, "utf8")
+		expect(updated).toContain("review:")
+	})
+})

@@ -1,24 +1,27 @@
 /**
  * Director orchestrator — per ADR-0004 (Q13 + Q16).
  *
- * The Director is a route-table router. It loads config/route.yaml on
- * registration, exposes the table to the tools it registers, and routes
+ * The Director is a route-table router. It loads config/route.yaml when
+ * the tool runs, exposes the matched route as a dispatch plan, and routes
  * user input through deterministic match → dispatch.
+ *
+ * The route table is resolved at CALL time, never at registration time:
+ * this extension is installed as a global pi package, so pi loads it in
+ * every directory. A throw during registration kills the whole pi process
+ * ("Pi couldn't start"), while a missing route table only affects the
+ * /novel command.
  *
  * "LLM fallback" for unmatched inputs is Phase 3+ — for now, "no match"
  * surfaces as a clear error.
  */
 
-import { resolve } from "node:path"
+import { isAbsolute, resolve } from "node:path"
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
 import { Type } from "typebox"
 import { DEFAULT_LANGUAGE, localizedError, resolveLanguage, toolStrings } from "../i18n/index.ts"
 import { loadRouteTable, type MatchResult, matchRoute, type RouteTable } from "./route.ts"
 
-export function registerDirectorTool(pi: ExtensionAPI, routePath: string): RouteTable {
-	const absolutePath = resolve(process.cwd(), routePath)
-	const table = loadRouteTable(absolutePath)
-
+export function registerDirectorTool(pi: ExtensionAPI, routePath: string): void {
 	pi.registerTool({
 		name: "run_director",
 		label: toolStrings(DEFAULT_LANGUAGE, "run_director").label,
@@ -35,6 +38,7 @@ export function registerDirectorTool(pi: ExtensionAPI, routePath: string): Route
 		}),
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
 			const p = params as { input: string; language?: "en" | "zh" }
+			const table = loadRouteTable(resolveRoutePath(ctx.cwd, routePath))
 			const lang = resolveLanguage(ctx, { flag: p.language, cwd: ctx.cwd })
 			const input = p.input
 			const match = matchRoute(input, table)
@@ -57,8 +61,14 @@ export function registerDirectorTool(pi: ExtensionAPI, routePath: string): Route
 			}
 		},
 	})
+}
 
-	return table
+/**
+ * Absolute route paths are used as-is. Relative ones resolve against the
+ * session cwd, so the table is found wherever the user started pi.
+ */
+function resolveRoutePath(cwd: string, routePath: string): string {
+	return isAbsolute(routePath) ? routePath : resolve(cwd, routePath)
 }
 
 interface DispatchPlan {

@@ -190,3 +190,89 @@ review: {summary: "tight chapter", issues: [{category: "pacing", severity: "low"
 		expect(updated).toContain("watcher's voice, when it came, was John's")
 	})
 })
+
+describe("delegate_to_writer — guard branches", () => {
+	function makeTool() {
+		const pi = makeFakePi()
+		registerWriterAgent(pi)
+		return pi.get("delegate_to_writer")
+	}
+
+	it("refuses to draft a chapter whose status is approved", async () => {
+		const tool = makeTool()
+		const chapterPath = join(tmpDir, "0001.md")
+		writeFileSync(
+			chapterPath,
+			`---\nchapter: 1\nstatus: approved\n---\n\n@scene id=a pov=sara\n`,
+			"utf8",
+		)
+		const ctx = makeFakeCtx({
+			cwd: tmpDir,
+			model: { id: "m" },
+			modelRegistry: { complete: vi.fn() },
+		})
+		await expect(
+			tool.execute("c", { chapter_id: chapterPath }, undefined, undefined, ctx),
+		).rejects.toThrow(/refusing to overwrite approved canon/)
+	})
+
+	it("refuses when the existing plan lacks template_refs", async () => {
+		const tool = makeTool()
+		const chapterPath = join(tmpDir, "0001.md")
+		writeFileSync(
+			chapterPath,
+			`---\nchapter: 1\nstatus: planned\nplan:\n  objective: no citations here\n---\n\n@scene id=a pov=sara\nBody.`,
+			"utf8",
+		)
+		const ctx = makeFakeCtx({
+			cwd: tmpDir,
+			model: { id: "m" },
+			modelRegistry: { complete: vi.fn() },
+		})
+		await expect(
+			tool.execute("c", { chapter_id: chapterPath }, undefined, undefined, ctx),
+		).rejects.toThrow(/cites no template_refs/)
+	})
+
+	it("throws when the LLM produces no prose", async () => {
+		const tool = makeTool()
+		const chapterPath = join(tmpDir, "0001.md")
+		writeChapter(chapterPath, "Body.")
+		const ctx = makeFakeCtx({
+			cwd: tmpDir,
+			model: { id: "m" },
+			modelRegistry: {
+				complete: vi.fn().mockResolvedValue({ content: [{ type: "text", text: "   " }] }),
+			},
+		})
+		await expect(
+			tool.execute("c", { chapter_id: chapterPath }, undefined, undefined, ctx),
+		).rejects.toThrow(/LLM produced no prose/)
+	})
+
+	it("drafts in Chinese when language=zh and reports degraded wiki details", async () => {
+		const tool = makeTool()
+		const chapterPath = join(tmpDir, "0001.md")
+		writeChapter(chapterPath, "Body.")
+		const complete = vi.fn().mockResolvedValue({
+			content: [{ type: "text", text: "第一章开头。萨拉发现了那封信。" }],
+		})
+		const ctx = makeFakeCtx({ cwd: tmpDir, model: { id: "m" }, modelRegistry: { complete } })
+		const result = (await tool.execute(
+			"c",
+			{ chapter_id: chapterPath, language: "zh" },
+			undefined,
+			undefined,
+			ctx,
+		)) as {
+			content: Array<{ text: string }>
+			details: { language: string; wikiDegraded: boolean; wikiPicks: number }
+		}
+
+		expect(result.content[0]?.text).toContain("起草")
+		expect(result.details.language).toBe("zh")
+		// The test fixture has no wiki DB — the packet takes the degradation path.
+		expect(result.details.wikiDegraded).toBe(true)
+		expect(result.details.wikiPicks).toBe(0)
+	})
+})

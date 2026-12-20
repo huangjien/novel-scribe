@@ -47,7 +47,7 @@ export interface DivergenceReport {
 // --- Reading helpers ---
 
 const SCENE_RE =
-	/@scene\b[\s\S]*?\bid\s*[:=]\s*([-a-zA-Z0-9_]+)[\s\S]*?\bpov\s*[:=]\s*([-a-zA-Z0-9_]+)/g
+	/@scene\b[^\n]*?\bid\s*[:=]\s*([-a-zA-Z0-9_]+)[^\n]*?\bpov\s*[:=]\s*([-a-zA-Z0-9_]+)/g
 
 export function parseScenesFromBody(body: string): {
 	readonly id: string

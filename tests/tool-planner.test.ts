@@ -157,3 +157,214 @@ describe("delegate_to_planner tool wrapper", () => {
 		).rejects.toThrow(/yaml fenced plan block/i)
 	})
 })
+
+describe("delegate_to_planner — error paths", () => {
+	it("throws when no model is bound to the session", async () => {
+		const pi = makeFakePi()
+		registerPlannerAgent(pi)
+		const tool = pi.get("delegate_to_planner")
+		await expect(
+			tool.execute(
+				"c",
+				{ chapter_id: join(tmpDir, "0001.md") },
+				undefined,
+				undefined,
+				makeFakeCtx({ cwd: tmpDir }),
+			),
+		).rejects.toThrow(/no active model/i)
+	})
+
+	it("throws when the LLM returns no YAML block", async () => {
+		const pi = makeFakePi()
+		registerPlannerAgent(pi)
+		const chapterPath = join(tmpDir, "0001.md")
+		writeFileSync(chapterPath, `---\nchapter: 1\nstatus: planned\n---\n\nBody.`, "utf8")
+		const complete = vi
+			.fn()
+			.mockResolvedValue({ content: [{ type: "text", text: "Sorry, no plan." }] })
+		const ctx = makeFakeCtx({ cwd: tmpDir, model: { id: "m" }, modelRegistry: { complete } })
+		const tool = pi.get("delegate_to_planner")
+		await expect(
+			tool.execute("c", { chapter_id: chapterPath }, undefined, undefined, ctx),
+		).rejects.toThrow(/no ```yaml fenced plan block/)
+	})
+
+	it("throws on malformed YAML inside the block", async () => {
+		const pi = makeFakePi()
+		registerPlannerAgent(pi)
+		const chapterPath = join(tmpDir, "0001.md")
+		writeFileSync(chapterPath, `---\nchapter: 1\nstatus: planned\n---\n\nBody.`, "utf8")
+		const complete = vi.fn().mockResolvedValue({
+			content: [{ type: "text", text: "```yaml\n\t- [unclosed\n```" }],
+		})
+		const ctx = makeFakeCtx({ cwd: tmpDir, model: { id: "m" }, modelRegistry: { complete } })
+		const tool = pi.get("delegate_to_planner")
+		await expect(
+			tool.execute("c", { chapter_id: chapterPath }, undefined, undefined, ctx),
+		).rejects.toThrow(/YAML parse error/)
+	})
+
+	it("throws when the YAML block parses to a non-object", async () => {
+		const pi = makeFakePi()
+		registerPlannerAgent(pi)
+		const chapterPath = join(tmpDir, "0001.md")
+		writeFileSync(chapterPath, `---\nchapter: 1\nstatus: planned\n---\n\nBody.`, "utf8")
+		const complete = vi
+			.fn()
+			.mockResolvedValue({ content: [{ type: "text", text: "```yaml\n42\n```" }] })
+		const ctx = makeFakeCtx({ cwd: tmpDir, model: { id: "m" }, modelRegistry: { complete } })
+		const tool = pi.get("delegate_to_planner")
+		await expect(
+			tool.execute("c", { chapter_id: chapterPath }, undefined, undefined, ctx),
+		).rejects.toThrow(/not an object/)
+	})
+
+	it("throws when the plan cites no template_refs and has no exemption", async () => {
+		const pi = makeFakePi()
+		registerPlannerAgent(pi)
+		const chapterPath = join(tmpDir, "0001.md")
+		writeFileSync(chapterPath, `---\nchapter: 1\nstatus: planned\n---\n\nBody.`, "utf8")
+		const complete = vi.fn().mockResolvedValue({
+			content: [{ type: "text", text: "```yaml\nobjective: no citations\n```" }],
+		})
+		const ctx = makeFakeCtx({ cwd: tmpDir, model: { id: "m" }, modelRegistry: { complete } })
+		const tool = pi.get("delegate_to_planner")
+		await expect(
+			tool.execute("c", { chapter_id: chapterPath }, undefined, undefined, ctx),
+		).rejects.toThrow(/cites no template_refs/)
+
+		await expect(
+			tool.execute("c", { chapter_id: chapterPath, language: "zh" }, undefined, undefined, ctx),
+		).rejects.toThrow(/语料库模板/)
+	})
+})
+
+describe("delegate_to_planner — batch edges", () => {
+	function writeChapters(): { first: string; second: string } {
+		const dir = join(tmpDir, "chapters")
+		mkdirSync(dir, { recursive: true })
+		const first = join(dir, "0001.md")
+		const second = join(dir, "0002.md")
+		writeFileSync(first, `---\nchapter: 1\nstatus: planned\n---\n\nBody.`, "utf8")
+		writeFileSync(second, `---\nchapter: 2\nstatus: planned\n---\n\nBody.`, "utf8")
+		return { first, second }
+	}
+
+	it("persists valid blocks, reports failed blocks, and leaves failed files untouched", async () => {
+		const { first, second } = writeChapters()
+		const pi = makeFakePi()
+		registerPlannerAgent(pi)
+		const complete = vi.fn().mockResolvedValue({
+			content: [
+				{
+					type: "text",
+					text: [
+						"```yaml",
+						"chapters:",
+						"  - objective: ch1 plan",
+						"    template_refs:",
+						'      - { table: scene_templates, id: "st-1", how_used: "beats" }',
+						"  - objective: ch2 plan without citations",
+						"```",
+					].join("\n"),
+				},
+			],
+		})
+		const ctx = makeFakeCtx({ cwd: tmpDir, model: { id: "m" }, modelRegistry: { complete } })
+		const tool = pi.get("delegate_to_planner")
+		const result = (await tool.execute(
+			"c",
+			{ chapter_id: first, chapters: 2 },
+			undefined,
+			undefined,
+			ctx,
+		)) as {
+			content: Array<{ text: string }>
+			details: { persisted: string[]; failed: unknown[]; warning?: string }
+		}
+
+		expect(result.details.persisted).toHaveLength(1)
+		expect(result.details.failed).toHaveLength(1)
+		expect(result.details.warning).toBeTruthy()
+		expect(result.content[0]?.text).toContain("1 failed validation")
+
+		const firstFile = readFileSync(first, "utf8")
+		expect(firstFile).toContain("ch1 plan")
+		// The failed chapter is untouched — no plan key written.
+		const secondFile = readFileSync(second, "utf8")
+		expect(secondFile).not.toContain("plan:")
+	})
+
+	it("accepts a single plan object as a batch response", async () => {
+		const { first } = writeChapters()
+		const pi = makeFakePi()
+		registerPlannerAgent(pi)
+		const complete = vi.fn().mockResolvedValue({
+			content: [
+				{
+					type: "text",
+					text: '```yaml\nplan:\n  objective: solo\n  template_refs:\n    - { table: scene_templates, id: "st-1", how_used: "x" }\n```',
+				},
+			],
+		})
+		const ctx = makeFakeCtx({ cwd: tmpDir, model: { id: "m" }, modelRegistry: { complete } })
+		const tool = pi.get("delegate_to_planner")
+		const result = (await tool.execute(
+			"c",
+			{ chapter_id: first, chapters: 2 },
+			undefined,
+			undefined,
+			ctx,
+		)) as { details: { persisted: string[]; failed: unknown[] } }
+
+		expect(result.details.persisted).toHaveLength(1)
+		expect(result.details.failed).toHaveLength(0)
+	})
+
+	it("throws when no writable chapters exist", async () => {
+		const dir = join(tmpDir, "chapters")
+		mkdirSync(dir, { recursive: true })
+		writeFileSync(join(dir, "0001.md"), `---\nchapter: 1\nstatus: approved\n---\n\nBody.`, "utf8")
+		const pi = makeFakePi()
+		registerPlannerAgent(pi)
+		const ctx = makeFakeCtx({
+			cwd: tmpDir,
+			model: { id: "m" },
+			modelRegistry: { complete: vi.fn() },
+		})
+		const tool = pi.get("delegate_to_planner")
+		await expect(
+			tool.execute(
+				"c",
+				{ chapter_id: join(dir, "0001.md"), chapters: 2 },
+				undefined,
+				undefined,
+				ctx,
+			),
+		).rejects.toThrow(/no writable chapters/)
+	})
+})
+
+describe("persistPlannerPlan — frontmatter rendering", () => {
+	it("renders null frontmatter values as null and rebuilds from unparseable frontmatter", async () => {
+		const pi = makeFakePi()
+		registerPlannerAgent(pi)
+		const chapterPath = join(tmpDir, "0001.md")
+		writeFileSync(chapterPath, `---\nchapter: 1\nnote: ~\nstatus: planned\n---\n\nBody.`, "utf8")
+		const complete = vi.fn().mockResolvedValue({
+			content: [
+				{
+					type: "text",
+					text: '```yaml\nobjective: fresh plan over broken fm\ntemplate_refs:\n  - { table: scene_templates, id: "st-1", how_used: "x" }\n```',
+				},
+			],
+		})
+		const ctx = makeFakeCtx({ cwd: tmpDir, model: { id: "m" }, modelRegistry: { complete } })
+		const tool = pi.get("delegate_to_planner")
+		await tool.execute("c", { chapter_id: chapterPath }, undefined, undefined, ctx)
+
+		const updated = readFileSync(chapterPath, "utf8")
+		expect(updated).toContain("note: null")
+		expect(updated).toContain("fresh plan over broken fm")
+	})
+})

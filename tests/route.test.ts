@@ -212,3 +212,73 @@ describe("matchRoute", () => {
 		expect(matchRoute("   ", table())).toBeNull()
 	})
 })
+
+describe("loadRouteTable — validation guards", () => {
+	function writeTable(content: string): string {
+		const path = join(sandbox, "broken.yaml")
+		writeFileSync(path, content, "utf8")
+		return path
+	}
+
+	it("throws when the top level is not an object", () => {
+		expect(() => loadRouteTable(writeTable("42\n"))).toThrow(/top-level must be an object/)
+	})
+
+	it("throws when routes is missing or not an array", () => {
+		expect(() => loadRouteTable(writeTable("version: 1\n"))).toThrow(/"routes" must be an array/)
+		expect(() => loadRouteTable(writeTable("routes: nope\n"))).toThrow(/"routes" must be an array/)
+	})
+
+	it("throws when a route entry is not an object", () => {
+		expect(() => loadRouteTable(writeTable("routes:\n  - just-a-string\n"))).toThrow(
+			/routes\[0\]: must be an object/,
+		)
+	})
+
+	it("throws when intent or description is not a string", () => {
+		expect(() =>
+			loadRouteTable(
+				writeTable('routes:\n  - description: "x"\n    agents:\n      primary: writer\n'),
+			),
+		).toThrow(/"intent" must be a string/)
+		expect(() =>
+			loadRouteTable(
+				writeTable("routes:\n  - intent: write_chapter\n    agents:\n      primary: writer\n"),
+			),
+		).toThrow(/"description" must be a string/)
+	})
+
+	it("throws when triggers is not an object", () => {
+		expect(() =>
+			loadRouteTable(
+				writeTable(
+					'routes:\n  - intent: write_chapter\n    description: "x"\n    triggers: nope\n    agents:\n      primary: writer\n',
+				),
+			),
+		).toThrow(/triggers .*: must be an object/)
+	})
+
+	it("throws when agents is missing or not an object", () => {
+		expect(() =>
+			loadRouteTable(writeTable('routes:\n  - intent: write_chapter\n    description: "x"\n')),
+		).toThrow(/agents .*: must be an object/)
+	})
+
+	it("throws when agents.primary is not a string", () => {
+		expect(() =>
+			loadRouteTable(
+				writeTable('routes:\n  - intent: i\n    description: "x"\n    agents:\n      primary: 7\n'),
+			),
+		).toThrow(/"primary" must be a string/)
+	})
+
+	it("throws when a string-array field is not a string array", () => {
+		expect(() =>
+			loadRouteTable(
+				writeTable(
+					'routes:\n  - intent: i\n    description: "x"\n    requires_state: nope\n    agents:\n      primary: writer\n',
+				),
+			),
+		).toThrow(/must be a string array/)
+	})
+})
