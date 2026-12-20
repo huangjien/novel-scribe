@@ -265,7 +265,7 @@ pi-novel-scribe/
 **Design doc:** [docs/plans/2026-12-20-pstack-product-migration-design.md](../docs/plans/2026-12-20-pstack-product-migration-design.md)
 **ADR:** [docs/adr/0016-pstack-product-migration.md](../docs/adr/0016-pstack-product-migration.md)（Q48–Q54）
 **Baseline:** 622/622 passing (58 files)
-**Current:** 660/660 passing (69 files)
+**Current:** 666/666 passing (72 files)
 
 ### 目标范围
 
@@ -283,5 +283,5 @@ pi-novel-scribe/
 - [x] 3 — 生产/质控模型隔离与评分门禁（core `quality.ts`/`quality-runner.ts`/`quality-gate.ts`、`config/models.yaml`、pi `delegate_to_quality` + `/novel approve`、CLI `novel quality` + `novel approve`、`prompts/stages/quality.md` 已落地）
 - [x] 4 — 步骤 HTML 模板与弹出（`templates/steps/*`、`StepResult` renderer、`writeStepOutput`、`openInBrowser` 已落地；bible/outline/beats/choices 命令与 planner/writer/critic/continuity/quality 工具均已输出 HTML）
 - [x] 5 — 实时状态页（`novel status --serve` + 原生 HTML/JS 轮询 + `--html` 静态快照）
-- [~] 6 — pstack adapter + `novel` CLI 收口（`novel status/quality/approve`、`packages/adapters/pi/model-runtime.ts`、`packages/adapters/skills/novel/SKILL.md` 已落地；其余写作命令与完整 skills/agents 矩阵待接）
-- [ ] 7 — 文档同步与发布
+- [~] 6 — pstack adapter + `novel` CLI 收口（`novel status/quality/approve/write/bible/outline/beats/choices`、`packages/adapters/pi/model-runtime.ts`、`packages/adapters/pi/stage-context.ts`、skills 矩阵 `novel` / `novel-stages` / `novel-quality`、agents 入口 `packages/adapters/agents/`、pi adapter README 已落地；`packages/core/workflow/write.ts` 已承接 `/novel write` 核心逻辑；`packages/core/agents/reporting.ts`、`packages/core/wiki/template-refs.ts`、`packages/core/novel/requires-state.ts`、`packages/core/wiki/context.ts`、`packages/core/wiki/search.ts`、`packages/core/wiki/inject.ts` 已抽离；剩余逐模块 adapter 化）
+- [~] 7 — 文档同步与发布（`docs/migration-v0.8.0.md` 迁移指南与 docs 索引已落地；`novel --version` / `-v` 与 CLI 版本测试已落地；待最终发布检查）

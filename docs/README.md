@@ -12,6 +12,7 @@ specific doc only when you know what you're looking for.
 | [CONTEXT.md](../CONTEXT.md)                                           | all                                        | You want the canonical glossary of 23 locked terms.   |
 | [pi-novel-architecture-review.md](../pi-novel-architecture-review.md) | design reviewers                           | You want the original spec (v0.4) and the Update Log. |
 | [.planning/STATE.md](../.planning/STATE.md)                           | maintainers                                | You want milestone + phase + ADR tracking.            |
+| [migration-v0.8.0.md](./migration-v0.8.0.md)                          | users / maintainers                        | You are moving from the pi-only workflow to CLI + adapters. |
 
 ## Architecture Decision Records
 

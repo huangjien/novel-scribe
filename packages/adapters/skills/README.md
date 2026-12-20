@@ -1,13 +1,22 @@
 # Skill adapter (pstack-style)
 
-Copy `novel/SKILL.md` into the target harness skill directory (for example
-`~/.agents/skills/novel/` or `.agents/skills/novel/`). The skill is intentionally
-thin: it only calls the `novel` CLI and never contains business logic.
+Thin entry points only. Business logic lives in `packages/core`; these files call the
+`novel` CLI and never instruct a model to edit state files directly.
 
-Supported commands in the current migration slice:
+## Skill matrix
 
-- `novel status` / `novel status --serve`
-- `novel quality <chapter>`
-- `novel approve <chapter>`
+| Skill | Purpose | Harness targets |
+| --- | --- | --- |
+| `novel/SKILL.md` | Entry point: all commands and global rules | `.cursor/skills/novel/`, `.claude/skills/novel/`, `.agents/skills/novel/`, `.pi/skills/novel/` |
+| `novel-stages/SKILL.md` | Upstream stages: bible, outline, beats, choices | same four harness skill directories |
+| `novel-quality/SKILL.md` | Quality scoring and chapter approval | same four harness skill directories |
 
-The pi extension remains available through the legacy adapter (`extensions/index.ts`).
+Copy a skill directory into the target harness skill root. Example for Codex/OpenCode:
+
+```bash
+mkdir -p .agents/skills
+cp -R packages/adapters/skills/novel packages/adapters/skills/novel-stages packages/adapters/skills/novel-quality .agents/skills/
+```
+
+The legacy pi extension remains available through `extensions/index.ts`; it is an adapter,
+not the source of truth for business rules.
