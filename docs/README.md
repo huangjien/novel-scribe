@@ -32,8 +32,19 @@ ADR directory: [`adr/`](./adr/)
 | [0011](./adr/0011-multi-chapter-tool-param.md)              | Multi-chapter `chapters` lives on the tool, not the route — clarifies ADR-0009 §Implementation impact | — (no new Q)                      |
 | [0012](./adr/0012-v0-3-writer-safety-and-embedding-eval.md) | v0.3 — writer frontmatter safety + embedding retrieval evaluation                                     | Q28 + Q29 + Q30 + Q31 + Q32       |
 | [0013](./adr/0013-v0-4-prompt-improvement.md)               | v0.4 — prompt improvement (Markdown-only; SQLite deferred to v0.5+)                                   | Q33 + Q34 + Q35 + Q36 + Q37 + Q38 |
+| [0014](./adr/0014-upstream-authoring-stages.md)             | v0.5 — upstream authoring stages (bible / outline / beats / choices) + `lookup_wst_prompt`            | Q39 + Q40 + Q41 + Q42 + Q43 + Q44 + Q45 |
 
-Thirteen issued, zero open. Every locked Q-decision traces to an ADR; ADR-0011 is the only clarification-only ADR (no new Q).
+Fourteen issued, zero open. Every locked Q-decision traces to an ADR; ADR-0011 is the only clarification-only ADR (no new Q).
+
+## Milestone plans
+
+Design docs live in [`plans/`](./plans/). One per milestone, `YYYY-MM-DD-<topic>-design.md`,
+with a `**状态：**` line at the top. The ADR locks the decisions a plan makes; the plan
+holds the design itself. Index: [`plans/index.md`](./plans/index.md).
+
+| Plan                                                     | Status         | Covers                                                                                     |
+| -------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------ |
+| [2026-12-20-upstream-authoring-stages-design.md](./plans/2026-12-20-upstream-authoring-stages-design.md) | 设计待评审 | Upstream authoring stages — `/novel bible` / `outline` / `beats` / `choices`, `lookup_wst_prompt`, plus six conventions adopted from ai-video-factory. |
 
 ## Per-phase
 
@@ -55,7 +66,8 @@ flowchart TD
     R --> S[".planning/STATE.md<br/>maintainers: phase + ADR tracking"]
     R --> D[docs/]
     D --> DR["README.md (this file)<br/>project-wide doc index"]
-    D --> AD["adr/<br/>13 accepted, zero open (Q1–Q38; ADR-0011 is clarification-only)"]
+    D --> AD["adr/<br/>14 accepted, zero open (Q1–Q45; ADR-0011 is clarification-only)"]
+    D --> PL["plans/<br/>milestone design docs + index"]
     D --> P["phase-7/<br/>Phase 7 tmux stance + opt-in layout"]
 ```
 

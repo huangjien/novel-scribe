@@ -9,7 +9,7 @@
 - **Name:** pi-novel-scribe — Pi extension for autonomous long-form novel writing
 - **Runtime:** [Pi](https://github.com/earendil-works/pi) v1.4.0 (peer deps declared `"*"`; typecheck + tests run against the 1.4.0 type doubles)
 - **Language:** TypeScript (erasable syntax only — see [Conventions](#conventions))
-- **Status:** v0.1, v0.2, v0.3, and v0.4 milestones complete (15 implementation phases shipped; v0.4 = Phase 15 prompt improvement per ADR-0013 Q33–Q38 — all 10 agent prompt files in `prompts/*.md` + `prompts/zh/*.md` rewritten to the wst structural template). `pi-novel-architecture-review.md` v0.4 with Q1–Q38 locked; 357/357 tests passing.
+- **Status:** v0.1, v0.2, v0.3, and v0.4 milestones complete (15 implementation phases shipped; v0.4 = Phase 15 prompt improvement per ADR-0013 Q33–Q38 — all 10 agent prompt files in `prompts/*.md` + `prompts/zh/*.md` rewritten to the wst structural template). `pi-novel-architecture-review.md` v0.4 with Q1–Q38 locked; 390/390 tests passing.
 - **Primary principle:** Pi is the runtime; the extension provides novel-specific orchestration. The author remains the final authority on canon.
 
 ## Where to look
@@ -146,7 +146,7 @@ pi-novel-scribe/
 ├── config/route.yaml           # 9 intents (write, plan, review, revise, continue, inspect, investigate, approve, reject)
 ├── prompts/                    # agent prompt templates (Markdown, en + zh, loaded by Writer/Planner/Critic at runtime)
 │
-├── tests/                      # 34 vitest spec files (357 tests)
+├── tests/                      # 34 vitest spec files (390 tests)
 │   └── _helpers/               # fakePi.ts (captures registered tools), fakeChild.ts (EventEmitter-based spawn),
 │                               #   wikiFixture.ts (shared FTS5 SQLite fixture for wiki packet tests)
 │
@@ -208,7 +208,7 @@ These come from `~/.copilot/copilot-instructions.md` and apply unless this file 
 
 ## Project status
 
-- **Shipped (v0.1–v0.4, 15 phases):** design lock + substrate, 5 agents, workflow engine, tmux widget, LLM wiki (BM25 + embedding retrieval), i18n (en + zh), wiki-first context, multi-chapter planning, sample novel + CI smoke, writer frontmatter safety, embedding retrieval eval, prompt improvement (10 files → wst structural template). 357/357 tests passing. Full phase-by-phase log in [.planning/STATE.md](.planning/STATE.md).
+- **Shipped (v0.1–v0.4, 15 phases):** design lock + substrate, 5 agents, workflow engine, tmux widget, LLM wiki (BM25 + embedding retrieval), i18n (en + zh), wiki-first context, multi-chapter planning, sample novel + CI smoke, writer frontmatter safety, embedding retrieval eval, prompt improvement (10 files → wst structural template). 390/390 tests passing. Full phase-by-phase log in [.planning/STATE.md](.planning/STATE.md).
 - **Pending (v0.5+, unscheduled):** wst `prompts` table ingestion, `lookup_wst_prompt` tool, soft-fallback semantics (ADR-0013 §6 / Q38).
 
 > **Design contracts:** `docs/adr/0006-llm-wiki.md` (wiki), `docs/adr/0007-multilingual.md` (i18n), `docs/adr/0008-wiki-first-context.md` (packet injection, amends ADR-0006 §6), `docs/adr/0009-multi-chapter-planning.md` (batch planning), `docs/adr/0010-sample-novel-and-ci-smoke.md` (sample + offscreen smoke), `docs/adr/0011-multi-chapter-tool-param.md` (tool param), `docs/adr/0012-v0-3-writer-safety-and-embedding-eval.md` (v0.3, Q28–Q32), `docs/adr/0013-v0-4-prompt-improvement.md` (v0.4 scope, Q33–Q38), `docs/phase-7/README.md` (tmux/UI stance).

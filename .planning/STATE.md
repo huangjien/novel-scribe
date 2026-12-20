@@ -197,7 +197,7 @@ pi-novel-scribe/
 **Started:** 2026-09-20
 **Closed:** 2026-09-22
 **Tests (at start):** 282/282 passing
-**Tests (at end):** 283/283 passing (282 + 1 structural-invariants test on all 10 prompt files; coverage 84.18% stmts / 87.32% lines). Post-milestone hardening (same change): +24 tests covering canon-approval.ts, tmux/widget.ts (collectWidgetState + registerStatusWidget), i18n/strings/zh.ts, i18n/prompts.ts loader contract → 307/307; those four files now at 100/100/100/91% stmts. Second hardening pass: +50 tests for novel/requires-state.ts, novel/schemas.ts, novel/continuity.ts, agents/continuity.ts → 357/357; those files at 93.75/100/97.75/95.55% stmts; total coverage 91.24% stmts. Post-v0.4 maintenance: package version 0.0.1 → 0.4.0 (matches milestone); local type doubles aligned to published latest — @earendil-works/pi-ai + pi-coding-agent 0.85.1 → 1.4.0, typebox 1.3.30 → 1.4.3 (peer ranges stay `"*"`); 357/357 green on the new pins, zero API breaks.
+**Tests (at end):** 283/283 passing (282 + 1 structural-invariants test on all 10 prompt files; coverage 84.18% stmts / 87.32% lines). Post-milestone hardening (same change): +24 tests covering canon-approval.ts, tmux/widget.ts (collectWidgetState + registerStatusWidget), i18n/strings/zh.ts, i18n/prompts.ts loader contract → 307/307; those four files now at 100/100/100/91% stmts. Second hardening pass: +50 tests for novel/requires-state.ts, novel/schemas.ts, novel/continuity.ts, agents/continuity.ts → 357/357; those files at 93.75/100/97.75/95.55% stmts; total coverage 91.24% stmts. Post-v0.4 maintenance: package version 0.0.1 → 0.4.0 (matches milestone); local type doubles aligned to published latest — @earendil-works/pi-ai + pi-coding-agent 0.85.1 → 1.4.0, typebox 1.3.30 → 1.4.3 (peer ranges stay `"*"`); 357/357 green on the new pins, zero API breaks. Same session: parseScenesFromBody regex tightened to same-line attribute gaps (an id-only marker no longer absorbs a later marker's pov; red-green +2 tests) and +28 tests across agents/{planner,critic,writer}.ts, orchestrator/{director,route}.ts error/edge branches → 390/390; orchestrator/director.ts branches 50% → 100%, agents/writer.ts → 100% stmts; total coverage 92.54% stmts / 83.42% branches.
 
 ### Implementation phases — all shipped
 
@@ -222,3 +222,28 @@ pi-novel-scribe/
 2. **Subagent split for Critic (Q11 / ADR-0005)** — still deferred. Re-evaluate when a Critic-quality metric exists; the v0.2 real-pi smoke produced one high-quality review (subjective) but no formal metric.
 3. **Continuity reading more domain files** (`foreshadowing.yaml` / `unresolved-threads.yaml` / `timeline.yaml`) — still deferred (v0.3 explicitly excluded per ADR-0012 §1). The sample includes those files for forward-compat but no caller asks for them yet.
 4. **CI integration of the real-pi smoke against `examples/novel-scribe-demo/`** — deferred (v0.3 explicitly excluded). Unit smoke runs in CI; promoting the real-pi smoke adds model-secrets + CI cost + flake. The smoke workflow is documented in `AGENTS.md` under "Real-pi smoke against the sample novel" for ad-hoc use.
+
+---
+
+## Milestone: v0.5 — Upstream authoring stages（设计已锁）
+
+**Status:** design locked（ADR-0014 accepted；未实现）
+**Started:** 2026-12-20
+**Tests (at start):** 390/390 passing (34 files)
+**Design doc:** [docs/plans/2026-12-20-upstream-authoring-stages-design.md](../docs/plans/2026-12-20-upstream-authoring-stages-design.md)
+**ADR:** [docs/adr/0014-upstream-authoring-stages.md](../docs/adr/0014-upstream-authoring-stages.md)（Q39–Q45）
+
+### Implementation steps (design §9) — pending
+
+- [x] **Step 0 — ADR-0014**：锁 Q39–Q45；`docs/README.md` 索引 +1 行；本文件记录里程碑。
+- [ ] Step 1 — `lookup_wst_prompt` 工具 + `extensions/wiki/prompt.ts`（判别联合、`missing_key` / `db_unavailable`）
+- [ ] Step 2 — `/novel bible` + 命令接线 + `prompts/stages/bible.md`（含 `world-truth.yaml.draft` 门禁）
+- [ ] Step 3 — `/novel outline` + `prompts/stages/outline.md`
+- [ ] Step 4 — `/novel beats` + `prompts/stages/beats.md` + planner 门禁
+- [ ] Step 5 — `/novel choices` + `prompts/stages/choices.md`
+- [ ] Step 6 — P2 孤儿提示词检测 `tests/prompt-registry.test.ts`
+- [ ] Step 7 — 滚动 `story/recap.md`
+- [ ] Step 8 — P3 两层评测（`scripts/prompt-eval.ts` + `evals/`）
+- [ ] Step 9 — P6 新词条进 `CONTEXT.md`
+- [ ] Step 10 — 真实 provider 冒烟（`examples/novel-scribe-demo/`）
+- [ ] Step 11 — 文档同步（README 命令表 / `AGENTS.md` 状态行 / `docs/README.md`）
