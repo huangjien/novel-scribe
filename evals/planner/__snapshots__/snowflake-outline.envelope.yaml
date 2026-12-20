@@ -1,11 +1,11 @@
 case: snowflake-outline
 agent: planner
-prompt_hash: sha256:8bc53da4385e406ea8b78a1ae1ad1690b8d9b21da089d28f64ed1446943942aa
+prompt_hash: sha256:1fb8324d9769490905c7a907632504e9906e984cdee634f6417a62bb0e0656d2
 envelopes:
   en:
     path: prompts/planner.md
-    bytes: 4636
-    content_sha256: sha256:9d42c190bbb01aa5785752d4e9ac36e69c3e20eaca40f3b491a34e21cc4b04c8
+    bytes: 5076
+    content_sha256: sha256:f8fdd084e34d81ac3f9b9daff2e62c878128e1ff784d814e6ab09c9d1054e7b5
     sections:
       - '## Identity'
       - '## Core Objective'
@@ -19,8 +19,8 @@ envelopes:
     input_sha256: sha256:aa5ba05eef3e00f69280879a625b791354a033cd7bb3c91c018f982662c73a9b
   zh:
     path: prompts/zh/planner.md
-    bytes: 4122
-    content_sha256: sha256:55cd4d212e9f8965233bb9e3769705f872e1b2479c71a9734d26ff4c04185718
+    bytes: 4543
+    content_sha256: sha256:abcac699e09e9829b0958026a22bde20733b95f54910db89655ecdeb93a52f77
     sections:
       - '## 身份'
       - '## 核心目标'

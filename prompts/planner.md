@@ -29,6 +29,7 @@ The user message is a deterministic planning packet (composed by
 - Novel metadata (`<novelRepo>/state/`)
 - Containing arc goals + active story lines (`story/story-lines/`)
 - Character profiles for candidate POVs (`characters/<id>/profile.yaml`)
+- Character arcs (`characters/<id>/arc.yaml`) — current `stage` per character
 - Chapter index(es) to plan
 - **wikiReferences** (Q21 / ADR-0008): scene templates + story-line
   structures — the citation candidates for `template_refs`; may be
@@ -57,6 +58,11 @@ The user message is a deterministic planning packet (composed by
 7. **Provisional tagging.** `plan_status: provisional` unless the
    author has approved the plan. The Writer consumes provisional plans
    only when tagged.
+8. **Arc stages.** Record `character_states: { <character id>: "<stage>" }`
+   for each participating character, copying the `stage` value from
+   `characterArcs`. Never invent a stage; omit characters without an
+   `arc.yaml`. Continuity compares this snapshot against the current
+   arc stage.
 
 ## Procedure
 
@@ -79,6 +85,8 @@ plan:
   conflict: "..."
   emotional_turn: "..."
   plan_status: provisional
+  character_states:
+    <character id>: "<stage from arc.yaml>"
   scenes:
     - id: s1
       pov: <character id>

@@ -44,6 +44,23 @@ export interface DivergenceReport {
 	readonly at_chapter: number
 }
 
+export interface CharacterArc {
+	readonly character_id: string
+	readonly stage: string
+	readonly current: string | null
+	readonly start: string | null
+	readonly end: string | null
+	readonly beats: readonly string[]
+}
+
+export interface ArcStageDivergence {
+	readonly character: string
+	readonly plan_stage: string
+	readonly arc_stage: string
+	readonly chapter: number | null
+	readonly chapter_path: string
+}
+
 // --- Reading helpers ---
 
 const SCENE_RE =
@@ -119,6 +136,38 @@ export function readCharacterBeliefs(novelRepo: string): CharacterBeliefsFile {
 	return { characters }
 }
 
+export function readCharacterArcs(novelRepo: string): Record<string, CharacterArc> {
+	const dir = join(novelRepo, "characters")
+	if (!existsSync(dir)) return {}
+	const out: Record<string, CharacterArc> = {}
+	for (const name of readdirSync(dir).sort()) {
+		const arc = parseArcFile(join(dir, name, "arc.yaml"), name)
+		if (arc) out[name] = arc
+	}
+	return out
+}
+
+function parseArcFile(path: string, name: string): CharacterArc | null {
+	if (!existsSync(path)) return null
+	let parsed: unknown
+	try {
+		parsed = yaml.load(readFileSync(path, "utf8"))
+	} catch {
+		return null
+	}
+	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null
+	const raw = parsed as Record<string, unknown>
+	if (typeof raw.stage !== "string" || raw.stage.trim().length === 0) return null
+	return {
+		character_id: typeof raw.character_id === "string" ? raw.character_id : name,
+		stage: raw.stage,
+		current: typeof raw.current === "string" ? raw.current : null,
+		start: typeof raw.start === "string" ? raw.start : null,
+		end: typeof raw.end === "string" ? raw.end : null,
+		beats: stringArray(raw.beats),
+	}
+}
+
 export function readWorldTruth(novelRepo: string): WorldTruthFile {
 	const path = join(novelRepo, "state", "world-truth.yaml")
 	if (!existsSync(path)) return { truths: [] }
@@ -189,7 +238,69 @@ export function findDivergences(
 	return out
 }
 
+/**
+ * Compare a chapter plan's `character_states` (stage recorded at planning time)
+ * against the current `characters/<id>/arc.yaml` stage. Skips approved/canonized
+ * chapters: their prose is history; only active plans can be stale.
+ */
+export function findArcStageDivergences(
+	novelRepo: string,
+	chapterIndex: number = Number.POSITIVE_INFINITY,
+): ArcStageDivergence[] {
+	const arcs = readCharacterArcs(novelRepo)
+	if (Object.keys(arcs).length === 0) return []
+	const chaptersDir = join(novelRepo, "chapters")
+	if (!existsSync(chaptersDir)) return []
+	const out: ArcStageDivergence[] = []
+	const files = readdirSync(chaptersDir)
+		.filter((f) => f.endsWith(".md"))
+		.sort()
+	for (const file of files) {
+		const chapterPath = join(chaptersDir, file)
+		const { frontmatter } = parseFrontmatter(readFileSync(chapterPath, "utf8"))
+		const status = typeof frontmatter.status === "string" ? frontmatter.status : null
+		if (status === "approved" || status === "canonized") continue
+		const chapter =
+			typeof frontmatter.chapter === "number" ? frontmatter.chapter : chapterNumberFromFile(file)
+		if (chapter !== null && chapter > chapterIndex) continue
+		out.push(...arcDivergencesFromPlan(frontmatter.plan, arcs, chapter, chapterPath))
+	}
+	return out
+}
+
+function arcDivergencesFromPlan(
+	plan: unknown,
+	arcs: Record<string, CharacterArc>,
+	chapter: number | null,
+	chapterPath: string,
+): ArcStageDivergence[] {
+	if (typeof plan !== "object" || plan === null || Array.isArray(plan)) return []
+	const states = (plan as Record<string, unknown>).character_states
+	if (typeof states !== "object" || states === null || Array.isArray(states)) return []
+	const out: ArcStageDivergence[] = []
+	for (const [character, rawStage] of Object.entries(states as Record<string, unknown>)) {
+		if (typeof rawStage !== "string" || rawStage.trim().length === 0) continue
+		const arc = arcs[character]
+		if (!arc || arc.stage === rawStage) continue
+		out.push({
+			character,
+			plan_stage: rawStage,
+			arc_stage: arc.stage,
+			chapter,
+			chapter_path: chapterPath,
+		})
+	}
+	return out
+}
+
 // --- Internal ---
+
+function chapterNumberFromFile(file: string): number | null {
+	const match = /^(\d+)\.md$/.exec(file)
+	if (!match?.[1]) return null
+	const value = Number.parseInt(match[1], 10)
+	return Number.isInteger(value) ? value : null
+}
 
 function stringArray(value: unknown): string[] {
 	if (value === undefined) return []

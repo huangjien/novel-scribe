@@ -27,6 +27,7 @@ loaded_by: routes[*].primary = planner; also commands /novel plan
 - 小说元数据（`<novelRepo>/state/`）
 - 所属弧线目标 + 活跃故事线（`story/story-lines/`）
 - 候选 POV 人物档案（`characters/<id>/profile.yaml`）
+- 人物弧线（`characters/<id>/arc.yaml`）—— 每个人物的当前 `stage`
 - 待规划的章节索引
 - **wikiReferences**（Q21 / ADR-0008）：场景模板 + 故事线结构，
   即 `template_refs` 的引用候选；可为 `null`（语料不可用 —— 软降级，
@@ -49,6 +50,10 @@ loaded_by: routes[*].primary = planner; also commands /novel plan
 6. **节奏预算。** 每章计划最多 8 个场景。
 7. **临时标注。** 作者批准前一律 `plan_status: provisional`；
    Writer 只消费已标注的临时计划。
+8. **弧线阶段。** 为每个参与人物记录
+   `character_states: { <人物 id>: "<stage>" }`，
+   `stage` 必须照抄 `characterArcs` 中的当前值；绝不编造，
+   没有 `arc.yaml` 的人物直接省略。Continuity 会用它对照当前弧线阶段。
 
 ## 流程
 
@@ -67,6 +72,8 @@ plan:
   conflict: "……"
   emotional_turn: "……"
   plan_status: provisional
+  character_states:
+    <人物 id>: "<来自 arc.yaml 的 stage>"
   scenes:
     - id: s1
       pov: <人物 id>

@@ -5,9 +5,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import {
 	deriveCharacterKnowledgeAt,
 	deriveReaderKnowledgeAt,
+	findArcStageDivergences,
 	findDivergences,
 	listApprovedChapters,
 	parseScenesFromBody,
+	readCharacterArcs,
 	readCharacterBeliefs,
 	readWorldTruth,
 } from "../extensions/novel/continuity.ts"
@@ -210,6 +212,101 @@ describe("findDivergences", () => {
     authored_overrides: []
 `)
 		expect(findDivergences(sandbox, 999)).toEqual([])
+	})
+})
+
+describe("readCharacterArcs", () => {
+	function makeArc(id: string, content: string): void {
+		const dir = join(sandbox, "characters", id)
+		mkdirSync(dir, { recursive: true })
+		writeFileSync(join(dir, "arc.yaml"), content, "utf8")
+	}
+
+	it("parses stage, current, start, beats, and end per character", () => {
+		makeArc(
+			"sara",
+			`character_id: sara\nstage: trust\ncurrent: "wary"\nstart: "isolated"\nbeats:\n  - opens up\nend: "rooted"\n`,
+		)
+		const arcs = readCharacterArcs(sandbox)
+		expect(arcs.sara).toEqual({
+			character_id: "sara",
+			stage: "trust",
+			current: "wary",
+			start: "isolated",
+			end: "rooted",
+			beats: ["opens up"],
+		})
+	})
+
+	it("skips malformed, non-object, and stage-less arc files", () => {
+		makeArc("bad", "{not: yaml")
+		makeArc("list", "- one\n- two\n")
+		makeArc("nostage", "character_id: nostage\ncurrent: x\n")
+		expect(readCharacterArcs(sandbox)).toEqual({})
+	})
+})
+
+describe("findArcStageDivergences", () => {
+	function makeArc(id: string, stage: string): void {
+		const dir = join(sandbox, "characters", id)
+		mkdirSync(dir, { recursive: true })
+		writeFileSync(join(dir, "arc.yaml"), `character_id: ${id}\nstage: ${stage}\n`, "utf8")
+	}
+
+	function plannedChapter(
+		filename: string,
+		status: string,
+		chapter: number,
+		states: Record<string, string>,
+	): void {
+		const plan = {
+			objective: "o",
+			character_states: states,
+		}
+		writeFileSync(
+			join(sandbox, "chapters", filename),
+			`---\nchapter: ${chapter}\nstatus: ${status}\nplan: ${JSON.stringify(plan)}\n---\n\nBody.\n`,
+			"utf8",
+		)
+	}
+
+	it("flags a planned chapter whose character_states stage differs from arc.yaml", () => {
+		mkdirSync(join(sandbox, "chapters"), { recursive: true })
+		makeArc("sara", "trust")
+		plannedChapter("0003.md", "planned", 3, { sara: "isolation" })
+		const divergences = findArcStageDivergences(sandbox)
+		expect(divergences).toHaveLength(1)
+		expect(divergences[0]).toMatchObject({
+			character: "sara",
+			plan_stage: "isolation",
+			arc_stage: "trust",
+			chapter: 3,
+		})
+		expect(divergences[0]?.chapter_path.endsWith("0003.md")).toBe(true)
+	})
+
+	it("returns empty when plan stages match current arcs", () => {
+		mkdirSync(join(sandbox, "chapters"), { recursive: true })
+		makeArc("sara", "trust")
+		plannedChapter("0003.md", "planned", 3, { sara: "trust" })
+		expect(findArcStageDivergences(sandbox)).toEqual([])
+	})
+
+	it("ignores approved/canonized chapters and chapters past chapterIndex", () => {
+		mkdirSync(join(sandbox, "chapters"), { recursive: true })
+		makeArc("sara", "trust")
+		plannedChapter("0001.md", "approved", 1, { sara: "isolation" })
+		plannedChapter("0002.md", "canonized", 2, { sara: "isolation" })
+		plannedChapter("0003.md", "planned", 3, { sara: "isolation" })
+		expect(findArcStageDivergences(sandbox, 2)).toEqual([])
+		expect(findArcStageDivergences(sandbox, 3)).toHaveLength(1)
+	})
+
+	it("ignores plans without character_states, unknown characters, and missing arcs", () => {
+		mkdirSync(join(sandbox, "chapters"), { recursive: true })
+		plannedChapter("0001.md", "planned", 1, {})
+		plannedChapter("0003.md", "planned", 3, { ghost: "x" })
+		expect(findArcStageDivergences(sandbox)).toEqual([])
 	})
 })
 

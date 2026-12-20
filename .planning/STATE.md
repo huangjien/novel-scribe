@@ -231,7 +231,7 @@ pi-novel-scribe/
 **Started:** 2026-12-20
 **Closed:** 2026-12-20
 **Tests (at start):** 390/390 passing (34 files)
-**Tests (at end):** 592/592 passing (58 files)
+**Tests (at end):** 601/601 passing (58 files) — 592 at v0.5 close + 9 for the Continuity arc-stage follow-up
 **Design doc:** [docs/plans/2026-12-20-upstream-authoring-stages-design.md](../docs/plans/2026-12-20-upstream-authoring-stages-design.md)
 **ADR:** [docs/adr/0014-upstream-authoring-stages.md](../docs/adr/0014-upstream-authoring-stages.md)（Q39–Q45）
 
@@ -249,3 +249,7 @@ pi-novel-scribe/
 - [x] Step 9 — P6 新词条进 `CONTEXT.md`（7 条新词条，23 个 Decision）
 - [x] Step 10 — 真实 provider 冒烟：deepseek 通过 tools 跑通 bible（world/politics/characters）→ outline → beats → choices → writer 一章正文；gate 用脚本编辑器批准；`story/recap.md` 追加成功
 - [x] Step 11 — 文档同步（README 命令表 / `AGENTS.md` 状态行 / `docs/README.md`）
+
+### Post-v0.5 follow-up (2026-12-20)
+
+- [x] Continuity `arc.yaml` stage validation — Planner packet carries `characterArcs`; plans may record `character_states`; `findArcStageDivergences` compares active chapter plans against current `arc.yaml.stage` (skips approved/canonized), surfaced through `delegate_to_continuity` investigate mode.

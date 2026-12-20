@@ -18,6 +18,7 @@ export interface PlanRequest {
 	readonly chapterNumber: number | null
 	readonly existingPlan: Record<string, unknown> | null
 	readonly characterProfiles: Record<string, string>
+	readonly characterArcs: Record<string, string>
 	readonly activeStoryLines: readonly string[]
 	readonly lastProseTail: string | null
 	readonly approvedChapterCount: number
@@ -40,6 +41,7 @@ export interface BatchPlanRequest {
 	readonly novelRepo: string
 	readonly chapters: readonly BatchChapterEntry[]
 	readonly characterProfiles: Record<string, string>
+	readonly characterArcs: Record<string, string>
 	readonly activeStoryLines: readonly string[]
 	readonly lastProseTail: string | null
 	readonly approvedChapterCount: number
@@ -76,6 +78,7 @@ export function composePlanRequest(options: ComposePlanRequestOptions): PlanRequ
 				? (frontmatter.plan as Record<string, unknown>)
 				: null,
 		characterProfiles: readCharacterProfiles(novelRepo),
+		characterArcs: readCharacterArcsRaw(novelRepo),
 		activeStoryLines: readActiveStoryLines(novelRepo),
 		lastProseTail: readLastProseTail(novelRepo, chapterPath),
 		approvedChapterCount: listApprovedChapters(novelRepo).length,
@@ -114,6 +117,19 @@ function readCharacterProfiles(novelRepo: string): Record<string, string> {
 		}
 	}
 	return profiles
+}
+
+function readCharacterArcsRaw(novelRepo: string): Record<string, string> {
+	const dir = join(novelRepo, CHARACTERS_DIR)
+	if (!existsSync(dir)) return {}
+	const arcs: Record<string, string> = {}
+	for (const name of readdirSyncSafe(dir)) {
+		const arcPath = join(dir, name, "arc.yaml")
+		if (existsSync(arcPath)) {
+			arcs[name] = readFileSync(arcPath, "utf8")
+		}
+	}
+	return arcs
 }
 
 function readActiveStoryLines(novelRepo: string): readonly string[] {
@@ -165,6 +181,7 @@ export function composeBatchPlanRequest(options: ComposeBatchPlanRequestOptions)
 	}
 	const novelRepo = resolveNovelRepo(options.cwd).path
 	const characterProfiles = readCharacterProfiles(novelRepo)
+	const characterArcs = readCharacterArcsRaw(novelRepo)
 	const activeStoryLines = readActiveStoryLines(novelRepo)
 	const approvedChapterCount = listApprovedChapters(novelRepo).length
 
@@ -197,6 +214,7 @@ export function composeBatchPlanRequest(options: ComposeBatchPlanRequestOptions)
 		novelRepo,
 		chapters,
 		characterProfiles,
+		characterArcs,
 		activeStoryLines,
 		lastProseTail,
 		approvedChapterCount,

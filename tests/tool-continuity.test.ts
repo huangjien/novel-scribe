@@ -238,6 +238,32 @@ describe("delegate_to_continuity — message branches", () => {
 		expect(result.content[0]?.text).toContain("发现 1 处矛盾")
 	})
 
+	it("investigate surfaces stale arc-stage character_states as a divergence", async () => {
+		setupNovelRepo()
+		const arcDir = join(tmpDir, "characters", "sara")
+		mkdirSync(arcDir, { recursive: true })
+		writeFileSync(join(arcDir, "arc.yaml"), "character_id: sara\nstage: trust\n", "utf8")
+		writeFileSync(
+			join(tmpDir, "chapters", "0003.md"),
+			`---\nchapter: 3\nstatus: planned\nplan: {"objective": "o", "character_states": {"sara": "isolation"}}\n---\n\nBody.\n`,
+			"utf8",
+		)
+		const pi = makeFakePi()
+		registerContinuityAgent(pi)
+		const tool = pi.get("delegate_to_continuity")
+		const result = (await tool.execute(
+			"c",
+			{ query: "any contradictions?", mode: "investigate" },
+			undefined,
+			undefined,
+			makeFakeCtx({ cwd: tmpDir }),
+		)) as { content: Array<{ text: string }> }
+		const text = result.content[0]?.text ?? ""
+		expect(text).toContain("Found 1 divergence(s)")
+		expect(text).toContain("[arc-stage] sara")
+		expect(text).toContain('plan stage "isolation" != arc.yaml stage "trust"')
+	})
+
 	it("investigate with no divergences answers in Chinese", async () => {
 		setupNovelRepo()
 		const pi = makeFakePi()

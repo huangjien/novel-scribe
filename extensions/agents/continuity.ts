@@ -16,6 +16,7 @@ import { DEFAULT_LANGUAGE, type Language, resolveLanguage, toolStrings } from ".
 import {
 	deriveCharacterKnowledgeAt,
 	deriveReaderKnowledgeAt,
+	findArcStageDivergences,
 	findDivergences,
 	listApprovedChapters,
 } from "../novel/continuity.ts"
@@ -142,16 +143,24 @@ function handleInspect(
 
 function handleInvestigate(novelRepo: string, chapterIndex: number, lang: Language): string {
 	const divergences = findDivergences(novelRepo, chapterIndex)
-	if (divergences.length === 0) {
+	const arcDivergences = findArcStageDivergences(novelRepo, chapterIndex)
+	const total = divergences.length + arcDivergences.length
+	if (total === 0) {
 		const scope = Number.isFinite(chapterIndex) ? `（至第 ${chapterIndex} 章）` : ""
 		return lang === "zh"
 			? `在已批准章节${scope}中未检测到矛盾。`
 			: `No divergences detected between authored overrides and derived character knowledge${Number.isFinite(chapterIndex) ? ` through chapter ${chapterIndex}` : ""}.`
 	}
-	const lines = divergences.map(
-		(d) => `- [${d.type}] ${d.character}: "${d.belief}" (at chapter ${d.at_chapter})`,
-	)
+	const lines = [
+		...divergences.map(
+			(d) => `- [${d.type}] ${d.character}: "${d.belief}" (at chapter ${d.at_chapter})`,
+		),
+		...arcDivergences.map(
+			(d) =>
+				`- [arc-stage] ${d.character}: plan stage "${d.plan_stage}" != arc.yaml stage "${d.arc_stage}" (chapter ${d.chapter ?? "?"})`,
+		),
+	]
 	return lang === "zh"
-		? `发现 ${divergences.length} 处矛盾：\n${lines.join("\n")}`
-		: `Found ${divergences.length} divergence(s):\n${lines.join("\n")}`
+		? `发现 ${total} 处矛盾：\n${lines.join("\n")}`
+		: `Found ${total} divergence(s):\n${lines.join("\n")}`
 }

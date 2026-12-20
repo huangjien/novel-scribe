@@ -66,6 +66,15 @@ plan:
 		expect(req.characterProfiles.sara).toContain("Sara")
 	})
 
+	it("collects character arcs from characters/<id>/arc.yaml", () => {
+		makeCharacter("sara", "name: Sara\nrole: protagonist\n")
+		const dir = join(sandbox, "characters", "sara")
+		writeFileSync(join(dir, "arc.yaml"), "character_id: sara\nstage: trust\n", "utf8")
+		const path = makeChapter("---\nchapter: 1\nstatus: planned\n---\n\n")
+		const req = composePlanRequest({ chapterPath: path, cwd: sandbox })
+		expect(req.characterArcs.sara).toContain("stage: trust")
+	})
+
 	it("extracts active story line ids from story/story-lines.yaml", () => {
 		makeStoryLines(`lines:
   - id: sara-investigation

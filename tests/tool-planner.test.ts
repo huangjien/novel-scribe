@@ -82,6 +82,37 @@ describe("delegate_to_planner tool wrapper", () => {
 		expect(updated).toMatch(/status:\s*"?planned"?/)
 	})
 
+	it("passes character arcs to the planner packet", async () => {
+		const pi = makeFakePi()
+		registerPlannerAgent(pi)
+		const chapterPath = join(tmpDir, "0001.md")
+		writeFileSync(chapterPath, `---\nchapter: 1\nstatus: planned\n---\n\nBody.`, "utf8")
+		const arcDir = join(tmpDir, "characters", "sara")
+		mkdirSync(arcDir, { recursive: true })
+		writeFileSync(join(arcDir, "arc.yaml"), "character_id: sara\nstage: trust\n", "utf8")
+		const complete = vi.fn().mockResolvedValue({
+			content: [
+				{
+					type: "text",
+					text: '```yaml\nid: opening\npov: sara\ntemplate_refs:\n  - { table: scene_templates, id: "st-001", how_used: "x" }\n```',
+				},
+			],
+		})
+		const ctx = makeFakeCtx({
+			cwd: tmpDir,
+			model: { id: "test-model" },
+			modelRegistry: { complete },
+		})
+		const tool = pi.get("delegate_to_planner")
+		await tool.execute("c", { chapter_id: chapterPath }, undefined, undefined, ctx)
+		const call = complete.mock.calls[0]?.[1] as {
+			messages?: Array<{ content?: string }>
+		}
+		const user = call.messages?.[0]?.content ?? ""
+		expect(user).toContain("characterArcs")
+		expect(user).toContain("stage: trust")
+	})
+
 	it("rejects a plan that cites no template_refs and carries no exemption (Q22)", async () => {
 		const pi = makeFakePi()
 		registerPlannerAgent(pi)

@@ -17,7 +17,7 @@ cases:
     judged: skipped
   - case: snowflake-outline
     agent: planner
-    prompt_hash: sha256:8bc53da4385e406ea8b78a1ae1ad1690b8d9b21da089d28f64ed1446943942aa
+    prompt_hash: sha256:1fb8324d9769490905c7a907632504e9906e984cdee634f6417a62bb0e0656d2
     structural: pass
     judged: skipped
   - case: opening-draft

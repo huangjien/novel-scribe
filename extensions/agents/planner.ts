@@ -153,6 +153,7 @@ function buildPlannerUserMessage(
 			chapterNumber: request.chapterNumber,
 			existingPlan: request.existingPlan,
 			characterProfiles: request.characterProfiles,
+			characterArcs: request.characterArcs,
 			activeStoryLines: request.activeStoryLines,
 			lastProseTail: request.lastProseTail,
 			approvedChapterCount: request.approvedChapterCount,
@@ -277,6 +278,7 @@ function buildBatchPlannerUserMessage(
 			existingPlan: Record<string, unknown> | null
 		}[]
 		characterProfiles: Record<string, string>
+		characterArcs: Record<string, string>
 		activeStoryLines: readonly string[]
 		lastProseTail: string | null
 		approvedChapterCount: number
@@ -301,6 +303,7 @@ function buildBatchPlannerUserMessage(
 				}
 			}),
 			characterProfiles: batch.characterProfiles,
+			characterArcs: batch.characterArcs,
 			activeStoryLines: batch.activeStoryLines,
 			lastProseTail: batch.lastProseTail,
 			approvedChapterCount: batch.approvedChapterCount,

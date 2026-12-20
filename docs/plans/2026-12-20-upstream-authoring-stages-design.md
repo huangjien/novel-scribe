@@ -51,7 +51,7 @@
 **本设计不负责**
 
 - ai-video-factory 侧的 `video novel-story` 桥接命令（在那个仓库实现，本设计只定契约，§8）。
-- Critic / Continuity 的改动（本里程碑不动；`arc.yaml` 的 stage 校验留给后续里程碑，见 §12）。
+- Critic / Continuity 的改动（v0.5 里程碑不动；`arc.yaml` 的 stage 校验作为 v0.5 后续补上，见 §12）。
 - canon 模型的任何改动（ADR-0002 不动）。
 - wst 仓库的任何改动——**只读**。
 
@@ -537,7 +537,7 @@ ai-video-factory 侧新增 `video novel-story <novel-repo> --chapters 1-3`，
 | `writing_patterns` 338 条偏网文爽文，题材单一且只有 `zh` | 用 `usage_rules` 的 `genre` / `tags` 过滤；`/novel choices` 允许拒用全部候选；英文书跳过筛选并允许空结果 |
 | 语料语言标注不可靠（`character_templates` 标 `en` 实为中文） | 不按 `language_code` 过滤；按内容与阶段语言选择；产物带 `template_refs` 可追溯 |
 | 上游与 Continuity 重复校验 | `world-truth.yaml` 是唯一权威；`world/*.md` 只作文档；Continuity 只读前者 |
-| 上游产物过期（人改了设定，章节还在旧设定上） | `arc.yaml` 带 `stage`；Continuity 校验「章节 plan 的角色状态 vs arc.yaml 当前 stage」留到后续里程碑（本里程碑不动 Continuity） |
+| 上游产物过期（人改了设定，章节还在旧设定上） | 已实现（v0.5 后续）：Planner 数据包含 `characterArcs`，计划记录 `character_states`；`findArcStageDivergences` 校验「章节 plan 的角色状态 vs arc.yaml 当前 stage」（跳过 approved/canonized），由 `delegate_to_continuity` investigate 模式报出 |
 | 门禁流程太重，作者嫌烦 | 门禁默认打开编辑器（一次保存=批准），不做逐项打勾；门禁只在上游启用后生效，未过时命令报错并指出缺哪个文件 |
 | 跨仓接口漂移（章节 frontmatter 改了，视频端没跟上） | §8 的三条契约写进两边文档；章节 schema 变更时两边同 PR |
 
