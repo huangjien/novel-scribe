@@ -47,6 +47,18 @@ subagents:
   - id: continuity
     role: Canon-consistency, character-beliefs derivation, fact extraction
     tier: expensive
+  - id: bible
+    role: Upstream bible stages (world / politics / characters)
+    tier: balanced
+  - id: outline
+    role: Upstream outline stage (paragraph outline + story lines)
+    tier: balanced
+  - id: beats
+    role: Upstream beats stage (chapter beat sheets)
+    tier: balanced
+  - id: choices
+    role: Upstream choices stage (tropes + plot structure)
+    tier: balanced
   - id: wiki_search
     role: Reference-corpus lookup (FTS5 + LLM rerank top-5 templates from wst)
     tier: cheap
@@ -94,6 +106,72 @@ routes:
     requires_state: ["chapters.planned_or_next"]
     transitions_status: [planned → planned] # no status change; planner writes plan (with mandatory template_refs, Q22)
     priority: 95
+
+  - intent: build_bible
+    description: "Author the story bible (world / politics / characters) via /novel bible (ADR-0014)"
+    triggers:
+      keywords: [bible, worldbuilding, "world building", "world bible", "story bible"]
+      phrases:
+        - build the bible
+        - create the bible
+        - set up the world
+        - define the setting
+        - create the characters
+    agents:
+      primary: bible
+      support: [wiki_search]
+    requires_state: []
+    transitions_status: []
+    priority: 96
+
+  - intent: build_outline
+    description: "Author the paragraph-level outline + story lines via /novel outline (ADR-0014)"
+    triggers:
+      keywords: ["story outline", "plot outline", "novel outline"]
+      phrases:
+        - build the outline
+        - create the outline
+        - write the outline
+        - outline the novel
+    agents:
+      primary: outline
+      support: [wiki_search]
+    requires_state: []
+    transitions_status: []
+    priority: 97
+
+  - intent: build_beats
+    description: "Author chapter beat sheets (story/beats/chapter-NNNN.md) via /novel beats (ADR-0014)"
+    triggers:
+      keywords: ["beat sheet", "chapter beats"]
+      phrases:
+        - build the beat sheet
+        - create the beat sheet
+        - write the beat sheet
+        - make a beat sheet
+        - beat out the chapter
+    agents:
+      primary: beats
+      support: [wiki_search]
+    requires_state: []
+    transitions_status: []
+    priority: 98
+
+  - intent: build_choices
+    description: "Author trope and plot-structure choices (story/choices/*.yaml) via /novel choices (ADR-0014)"
+    triggers:
+      keywords: ["tropes", "story tropes", "plot choices"]
+      phrases:
+        - choose tropes
+        - pick tropes
+        - select plot structure
+        - choose the plot structure
+    agents:
+      primary: choices
+      support: [wiki_search]
+    requires_state: []
+    transitions_status: []
+    priority: 99
 
   - intent: review_chapter
     description: "Run Critic + Continuity on a chapter (the canonical `/novel review` workflow)"

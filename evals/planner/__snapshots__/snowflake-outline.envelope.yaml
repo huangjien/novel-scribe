@@ -1,0 +1,34 @@
+case: snowflake-outline
+agent: planner
+prompt_hash: sha256:8bc53da4385e406ea8b78a1ae1ad1690b8d9b21da089d28f64ed1446943942aa
+envelopes:
+  en:
+    path: prompts/planner.md
+    bytes: 4636
+    content_sha256: sha256:9d42c190bbb01aa5785752d4e9ac36e69c3e20eaca40f3b491a34e21cc4b04c8
+    sections:
+      - '## Identity'
+      - '## Core Objective'
+      - '## Input Contract'
+      - '## Critical Constraints'
+      - '## Procedure'
+      - '## Output Schema'
+      - '## Anti-patterns'
+      - '## Failure conditions'
+    input_bytes: 142
+    input_sha256: sha256:aa5ba05eef3e00f69280879a625b791354a033cd7bb3c91c018f982662c73a9b
+  zh:
+    path: prompts/zh/planner.md
+    bytes: 4122
+    content_sha256: sha256:55cd4d212e9f8965233bb9e3769705f872e1b2479c71a9734d26ff4c04185718
+    sections:
+      - '## 身份'
+      - '## 核心目标'
+      - '## 输入契约'
+      - '## 硬约束'
+      - '## 流程'
+      - '## 输出模式'
+      - '## 反模式'
+      - '## 失败条件'
+    input_bytes: 142
+    input_sha256: sha256:aa5ba05eef3e00f69280879a625b791354a033cd7bb3c91c018f982662c73a9b

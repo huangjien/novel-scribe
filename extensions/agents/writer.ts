@@ -23,6 +23,7 @@ import {
 } from "../i18n/index.ts"
 import { loadAgentPrompt } from "../i18n/prompts.ts"
 import { composeSceneContext, isDraftable } from "../novel/context.ts"
+import { appendRecapEntry, summarizeProseForRecap } from "../novel/recap.ts"
 import {
 	injectWikiReferences,
 	validateTemplateRefs,
@@ -94,6 +95,7 @@ export function registerWriterAgent(pi: ExtensionAPI): void {
 					pov: scene.pov,
 					plan: scene.plan,
 					characterProfile: scene.characterProfile,
+					recapTail: scene.recapTail,
 					wikiReferences: wiki.wikiReferences,
 				},
 				wiki.wikiWarning,
@@ -120,6 +122,9 @@ export function registerWriterAgent(pi: ExtensionAPI): void {
 
 			mergeProseIntoChapter(scene.chapterPath, finalProse)
 			applyStatus(scene.chapterPath, "human_editing")
+			const recapSummary = summarizeProseForRecap(finalProse)
+			const recapChapter = scene.chapterNumber ?? chapterNumberFromPath(scene.chapterPath)
+			const recapPath = appendRecapEntry(scene.novelRepo, recapChapter, recapSummary)
 
 			const wordCount = finalProse.split(/\s+/).length
 			const statusLabel = statusDisplay(lang, "human_editing")
@@ -140,6 +145,7 @@ export function registerWriterAgent(pi: ExtensionAPI): void {
 					language: lang,
 					wikiPicks: wiki.wikiReferences ? wiki.wikiReferences.picks.length : 0,
 					wikiDegraded: wiki.wikiReferences === null,
+					recapPath,
 				},
 			}
 		},
@@ -149,12 +155,21 @@ export function registerWriterAgent(pi: ExtensionAPI): void {
 // Re-export so loader paths work even though we already use registerWriterAgent above.
 export { isDraftable }
 
+function chapterNumberFromPath(path: string): number | null {
+	const base = path.split(/[\\/]/).pop() ?? ""
+	const match = /^(\d+)\.md$/.exec(base)
+	if (!match?.[1]) return null
+	const value = Number.parseInt(match[1], 10)
+	return Number.isInteger(value) ? value : null
+}
+
 interface WriterPacket {
 	readonly chapterPath: string
 	readonly chapterNumber: number | null
 	readonly pov: string | null
 	readonly plan: Record<string, unknown>
 	readonly characterProfile: string | null
+	readonly recapTail: string | null
 	readonly wikiReferences: unknown
 }
 

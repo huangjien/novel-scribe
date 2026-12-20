@@ -1,6 +1,6 @@
 # 上游创作阶段（bible / outline / beats / choices + lookup_wst_prompt）—— 设计（2026-12-20）
 
-**状态：** 设计待评审（未实现）。
+**状态：** 已实现。
 
 本文件有两个作用，合二为一：
 
@@ -169,7 +169,7 @@
 | `character_templates` | 49 | `/novel bible`（人物）。韩信、曹操、唐僧、林黛玉、基督山伯爵……每条含原型 / 驱动力 / 心理张力 / 语言模式 / 成长弧。`language_code` 不可靠（48 行标 `en`、1 行标 `zh`，内容都是中文）；按内容处理，不按该列过滤 |
 | `story_lines` | 13 | `/novel outline`（结构）、`/novel beats`（拍表）、`/novel choices`（剧情结构）。6 `en` + 7 `zh`，同一结构有两种语言行，先按语言去重 |
 | `scene_templates` | 30 | `/novel bible`（场景）。无 category 列；9 条物理场景，21 条历史 / 军事 / 政治场景；`scene_synopses` 30/30 为空，内容读 `scene_summaries` |
-| `prompts` | 26 | `lookup_wst_prompt` 的数据源；17 个键，Snowflake 系列 6 个键；部分键只有单语（`system.qa.autogen`、`system.qa.direct` 仅 `en`；`system.snowflake.refine_paragraph` 仅 `zh`），含拼写键 `system.snowflake.expanded_sysnopsis` |
+| `prompts` | 26 | `lookup_wst_prompt` 的数据源；16 个键，Snowflake 系列 6 个键；部分键只有单语（`system.qa.autogen`、`system.qa.direct`、`system.snowflake.expanded_synopsis`、`system.snowflake_paragraph` 仅 `en`；`system.snowflake.refine_paragraph` 与拼写键 `system.snowflake.expanded_sysnopsis` 仅 `zh`） |
 
 **已验证的事实**（决定了下面的设计形状）：
 
@@ -307,7 +307,7 @@ type LookupWstPromptResult =
   `{ found: false, reason: "db_unavailable", available_keys: [] }`。
 - **语言回落**：先取请求语言；该行缺失时取另一语言；都没有才返回 `missing_key`，最终回落方向为
   `en`（符合 ADR-0007）。返回值里的 `language` 是实际取到的语言。
-- **用法边界**：只用于**已经存在于 wst 的键**（17 个键里的 snowflake 系列、`character.convert`、
+- **用法边界**：只用于**已经存在于 wst 的键**（16 个键里的 snowflake 系列、`character.convert`、
   `scene.convert`、`pattern.improve`、`story_line.improve`、QA）。四个上游阶段各有本地
   Markdown 阶段提示词（`prompts/stages/<stage>.md`，八小节结构）；outline 额外把
   `system.snowflake_page` 作为运行时输入，查询失败时回落到本地阶段提示词并附警告。

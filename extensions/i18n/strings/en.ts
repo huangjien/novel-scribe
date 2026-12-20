@@ -30,6 +30,18 @@ export const TOOL_STRINGS_EN: Readonly<Record<string, ToolStrings>> = {
 			"Pass rerank=false only when you want pure FTS5 BM25 results without the LLM call.",
 		],
 	},
+	lookup_wst_prompt: {
+		label: "Lookup WST Prompt",
+		description:
+			"Look up a prompt row in the wst prompts table by prompt_key, preferring the requested language (en/zh) and falling back to the other language. Returns the prompt content or a structured miss with the available keys.",
+		promptSnippet: "Look up a wst prompt template by key with language fallback.",
+		promptGuidelines: [
+			"Use lookup_wst_prompt only for keys that already exist in the wst prompts table (snowflake keys, character.convert, scene.convert, pattern.improve, story_line.improve, QA).",
+			"Always pass prompt_key to lookup_wst_prompt exactly as stored in wst (note existing spellings such as system.snowflake.expanded_sysnopsis).",
+			"On lookup_wst_prompt found=false, do not retry blindly — continue with the local stage prompt and attach a warning.",
+			"lookup_wst_prompt never throws; check the found flag in details instead of catching errors.",
+		],
+	},
 	run_director: {
 		label: "Run Director",
 		description:
@@ -89,6 +101,55 @@ export const TOOL_STRINGS_EN: Readonly<Record<string, ToolStrings>> = {
 			"Continuity is read-only in Phase 4. Mutation of canonical state goes through canon_propose (Phase 5).",
 		],
 	},
+	delegate_to_bible: {
+		label: "Story Bible",
+		description:
+			"Author the upstream story bible: world.md, politics.md, and characters/<id>/{profile,arc}.yaml. Each stage calls the LLM with corpus candidates, validates template_refs (Q44), and opens the editor gate for every draft. Also writes state/world-truth.yaml after world + politics finalize.",
+		promptSnippet:
+			"Author the story bible (world, politics, characters) through editor-gated drafts.",
+		promptGuidelines: [
+			"Use delegate_to_bible when the user asks to build the world, politics, or characters bible (route build_bible, or /novel bible).",
+			"Pass stages=[world, politics, characters] (or a subset) to choose which bible stages delegate_to_bible runs; omit stages to run all three.",
+			"delegate_to_bible writes .md.draft / .yaml.draft files and opens the editor gate — the author must approve each draft before it becomes final.",
+			"If a draft is rolled back, delegate_to_bible stops the run and returns the stages processed so far; do not auto-retry the remaining stages.",
+		],
+	},
+	delegate_to_outline: {
+		label: "Outline",
+		description:
+			"Author the paragraph-level story outline and story lines from the selected wst story_lines structure. Requires a finalized bible and story/premise.md, loads system.snowflake_page at runtime, validates template_refs (Q44), and opens the editor gate for story/outline.md and story/story-lines.yaml.",
+		promptSnippet: "Author the paragraph outline and story lines through editor-gated drafts.",
+		promptGuidelines: [
+			"Use delegate_to_outline when the user asks for a story outline or plot outline (route build_outline, or /novel outline).",
+			"Pass structure=<story_lines id> to delegate_to_outline to choose a specific structure; omit it to take the first row in the working language.",
+			"delegate_to_outline requires finalized world/world.md, world/politics.md, and characters/*/profile.yaml before any LLM call; run /novel bible first.",
+			"delegate_to_outline writes story/outline.md.draft and story/story-lines.yaml.draft and opens the editor gate; if a draft rolls back, do not auto-retry.",
+		],
+	},
+	delegate_to_beats: {
+		label: "Beats",
+		description:
+			"Author chapter beat sheets (story/beats/chapter-NNNN.md) from the finalized outline, its story_lines structure, and scene_templates. Validates template_refs (Q44) and opens the editor gate per chapter.",
+		promptSnippet: "Author chapter beat sheets through editor-gated drafts.",
+		promptGuidelines: [
+			"Use delegate_to_beats when the user asks for a chapter beat sheet or chapter beats (route build_beats, or /novel beats).",
+			"Pass chapter=<N> to delegate_to_beats for one chapter or chapters=<N> (1-8) for chapters 1..N; omit both to write chapter 1.",
+			"delegate_to_beats requires a finalized story/outline.md before any LLM call; run /novel outline first.",
+			"delegate_to_beats writes story/beats/chapter-NNNN.md.draft and opens the editor gate; if a draft rolls back, it stops the run and does not auto-retry.",
+		],
+	},
+	delegate_to_choices: {
+		label: "Choices",
+		description:
+			"Author trope and plot-structure choices (story/choices/tropes.yaml + plot.yaml). Tropes come from writing_patterns and plot structures from story_lines; each choice carries 2-3 concrete schemes with why/risks, validates template_refs (Q44), and opens the editor gate for each YAML draft.",
+		promptSnippet: "Author trope and plot choices through editor-gated drafts.",
+		promptGuidelines: [
+			"Use delegate_to_choices when the user asks to choose tropes or plot structure (route build_choices, or /novel choices).",
+			"Pass stages=[tropes, plot] (or a subset) to delegate_to_choices to choose which choice stages run; omit stages to run both in order.",
+			"Pass genre=[...] and tags=[...] to delegate_to_choices to filter writing_patterns candidates; English novels have no writing_patterns source and yield an empty tropes artifact.",
+			"delegate_to_choices requires story/premise.md before any LLM call, writes story/choices/tropes.yaml.draft and plot.yaml.draft, and opens the editor gate; if a draft rolls back, it stops the run and does not auto-retry.",
+		],
+	},
 }
 
 export const STATUS_DISPLAY_EN: Readonly<Record<WorkflowStatus, string>> = {
@@ -106,6 +167,14 @@ export const STATUS_DISPLAY_EN: Readonly<Record<WorkflowStatus, string>> = {
 
 export const HELP_TEXT_EN = `Available subcommands:
   /novel write [chapter] [--lang=<en|zh>]  — open the chapter in your editor; mark drafted on save.
+  /novel bible [--world|--politics|--characters] [--lang=<en|zh>]
+                                           — author the story bible (world, politics, characters) through editor gates.
+  /novel outline [--structure <id>] [--premise "..."] [--lang=<en|zh>]
+                                           — author the paragraph outline + story lines through editor gates.
+  /novel beats [--chapter N | --chapters N] [--lang=<en|zh>]
+                                           — author chapter beat sheets through editor gates.
+  /novel choices [--tropes|--plot] [--genre <g>] [--tags a,b] [--lang=<en|zh>]
+                                           — author trope and plot-structure choices through editor gates.
   /novel help                              — show this message.
   /novel <anything>                        — LLM tool loop (run_director → delegate_to_<primary>).
 
@@ -114,10 +183,15 @@ Built-in agent tools:
   delegate_to_planner      — plan-time intent.
   delegate_to_critic       — review intent.
   delegate_to_continuity   — canon consistency (Phase 4: read-side).
+  delegate_to_bible        — author the story bible (world, politics, characters) via editor gates (ADR-0014).
+  delegate_to_outline      — author the story outline + story lines via editor gates (ADR-0014).
+  delegate_to_beats        — author chapter beat sheets via editor gates (ADR-0014).
+  delegate_to_choices      — author trope and plot-structure choices via editor gates (ADR-0014).
   run_director             — route-table router (ADR-0004).
   canon_propose            — propose a Canon Change (Phase 5).
   canon_approve            — editor-as-gate for a Canon Change draft (Phase 6.6).
   wiki_search              — LLM wiki: pick top-N reference templates (Phase 8).
+  lookup_wst_prompt        — look up a wst prompt row by key with language fallback (ADR-0014).
 `
 
 export const ERROR_MESSAGES_EN = {
@@ -145,4 +219,40 @@ export const ERROR_MESSAGES_EN = {
 		`wiki references unavailable for this packet (writing proceeds without them): ${reason}`,
 	wiki_rerank_budget:
 		"wiki rerank budget exhausted for this packet assembly — falling back to BM25 order.",
+	bible_missing_premise: (path: string) =>
+		`No story premise found at ${path}. Create story/premise.md with a paragraph-long premise before running /novel bible.`,
+	bible_no_corpus: (stage: string) =>
+		`Bible corpus unavailable or no matching templates for stage "${stage}". Check "wikiDbPath" in .pi/settings.json or restore the wst snapshot.`,
+	bible_invalid_output: (detail: string) =>
+		`Bible stage produced invalid LLM output: ${detail}. Re-run /novel bible.`,
+	bible_invalid_template_refs: (stage: string) =>
+		`Bible stage "${stage}" must cite at least 1 valid template_refs entry from wikiReferences candidates (Q44).`,
+	outline_missing_premise: (path: string) =>
+		`No story premise found at ${path}. Create story/premise.md or pass --premise "..." before running /novel outline.`,
+	outline_bible_not_finalized: (detail: string) =>
+		`Story bible is not finalized: ${detail}. Run /novel bible and approve the gated drafts before /novel outline.`,
+	outline_structure_not_found: (detail: string) =>
+		`Outline structure unavailable: ${detail}. Check "wikiDbPath" in .pi/settings.json or pass a valid --structure id.`,
+	outline_invalid_output: (detail: string) =>
+		`Outline stage produced invalid LLM output: ${detail}. Re-run /novel outline.`,
+	outline_invalid_template_refs: (stage: string) =>
+		`Outline stage "${stage}" must cite at least 1 valid template_refs entry from wikiReferences candidates (Q44).`,
+	beats_outline_not_finalized: (detail: string) =>
+		`Story outline is not finalized: ${detail}. Run /novel outline and approve the gated drafts before /novel beats.`,
+	beats_no_corpus: (detail: string) =>
+		`Beats corpus unavailable: ${detail}. Check "wikiDbPath" in .pi/settings.json or restore the wst snapshot.`,
+	beats_invalid_output: (detail: string) =>
+		`Beats stage produced invalid LLM output: ${detail}. Re-run /novel beats.`,
+	beats_invalid_template_refs: (stage: string) =>
+		`Beats stage "${stage}" must cite at least 1 valid template_refs entry from wikiReferences candidates (Q44).`,
+	choices_missing_premise: (path: string) =>
+		`No story premise found at ${path}. Create story/premise.md before running /novel choices.`,
+	choices_no_corpus: (stage: string) =>
+		`Choices corpus unavailable for stage "${stage}". Check "wikiDbPath" in .pi/settings.json or restore the wst snapshot.`,
+	choices_invalid_output: (detail: string) =>
+		`Choices stage produced invalid LLM output: ${detail}. Re-run /novel choices.`,
+	choices_invalid_template_refs: (stage: string) =>
+		`Choices stage "${stage}" must cite valid template_refs entries from wikiReferences candidates (Q44).`,
+	planner_upstream_gate: (detail: string) =>
+		`Planner upstream gate blocked this plan: ${detail}. Finalize and approve the required beat sheets with /novel beats before planning.`,
 } as const

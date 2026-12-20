@@ -22,6 +22,11 @@ import {
 import { loadAgentPrompt } from "../i18n/prompts.ts"
 import { composeBatchPlanRequest, composePlanRequest } from "../novel/plan-context.ts"
 import {
+	enforcePlannerUpstreamGate,
+	extractChapterNumberFromPath,
+	readBeatSheetExcerpt,
+} from "../stages/planner-gate.ts"
+import {
 	injectWikiReferences,
 	PLANNER_TABLES,
 	plannerWikiQuery,
@@ -136,6 +141,7 @@ function buildPlannerUserMessage(
 	request: ReturnType<typeof composePlanRequest> & {
 		wikiReferences?: unknown
 		wikiWarning?: string | null
+		beatSheet?: string | null
 	},
 	scope: string | undefined,
 	lang: Language,
@@ -151,6 +157,7 @@ function buildPlannerUserMessage(
 			lastProseTail: request.lastProseTail,
 			approvedChapterCount: request.approvedChapterCount,
 			wikiReferences: request.wikiReferences,
+			beatSheet: request.beatSheet ?? null,
 		},
 		null,
 		2,
@@ -283,11 +290,16 @@ function buildBatchPlannerUserMessage(
 		{
 			novelRepo: batch.novelRepo,
 			chapterCount: batch.chapters.length,
-			chapters: batch.chapters.map((c) => ({
-				chapterPath: c.chapterPath,
-				chapterNumber: c.chapterNumber,
-				existingPlan: c.existingPlan,
-			})),
+			chapters: batch.chapters.map((c) => {
+				const chapterNumber = extractChapterNumberFromPath(c.chapterPath)
+				return {
+					chapterPath: c.chapterPath,
+					chapterNumber: c.chapterNumber,
+					existingPlan: c.existingPlan,
+					beatSheet:
+						chapterNumber === null ? null : readBeatSheetExcerpt(batch.novelRepo, chapterNumber),
+				}
+			}),
 			characterProfiles: batch.characterProfiles,
 			activeStoryLines: batch.activeStoryLines,
 			lastProseTail: batch.lastProseTail,
@@ -382,6 +394,22 @@ async function runSinglePlanner(
 		chapterPath: p.chapter_id,
 		cwd: ctx.cwd,
 	})
+	const chapterNumber = request.chapterNumber ?? extractChapterNumberFromPath(request.chapterPath)
+	if (existsSync(join(request.novelRepo, "story", "beats")) && chapterNumber === null) {
+		localizedError(
+			lang,
+			"planner_upstream_gate",
+			`cannot determine chapter number for ${request.chapterPath}`,
+		)
+	}
+	enforcePlannerUpstreamGate({
+		novelRepo: request.novelRepo,
+		chapterNumbers: chapterNumber === null ? [] : [chapterNumber],
+		requireOutline: false,
+		lang,
+	})
+	const beatSheet =
+		chapterNumber === null ? null : readBeatSheetExcerpt(request.novelRepo, chapterNumber)
 	const wiki = await injectWikiReferences(
 		ctx,
 		plannerWikiQuery({
@@ -395,6 +423,7 @@ async function runSinglePlanner(
 		...request,
 		wikiReferences: wiki.wikiReferences,
 		wikiWarning: wiki.wikiWarning,
+		beatSheet,
 	}
 	const promptBody = loadAgentPrompt("planner", lang)
 	const userMessage = buildPlannerUserMessage(requestWithWiki, p.scope, lang)
@@ -418,6 +447,35 @@ async function runSinglePlanner(
 	}
 }
 
+function enforceBatchUpstreamGate(
+	batchPaths: readonly string[],
+	novelRepo: string,
+	lang: Language,
+): void {
+	const beatsExists = existsSync(join(novelRepo, "story", "beats"))
+	const chapterNumbers: number[] = []
+	for (const chapterPath of batchPaths) {
+		const number = extractChapterNumberFromPath(chapterPath)
+		if (number === null) {
+			if (beatsExists) {
+				localizedError(
+					lang,
+					"planner_upstream_gate",
+					`cannot determine chapter number for ${chapterPath}`,
+				)
+			}
+			continue
+		}
+		chapterNumbers.push(number)
+	}
+	enforcePlannerUpstreamGate({
+		novelRepo,
+		chapterNumbers,
+		requireOutline: true,
+		lang,
+	})
+}
+
 async function runBatchPlanner(
 	ctx: Parameters<typeof injectWikiReferences>[0],
 	p: PlannerParams,
@@ -435,6 +493,7 @@ async function runBatchPlanner(
 		chapterPaths: batchPaths,
 		cwd: ctx.cwd,
 	})
+	enforceBatchUpstreamGate(batchPaths, batch.novelRepo, lang)
 	const wiki = await injectWikiReferences(
 		ctx,
 		plannerWikiQuery({

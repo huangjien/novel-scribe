@@ -18,12 +18,16 @@
  */
 
 import { resolve } from "node:path"
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
+import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent"
 import { Type } from "typebox"
 import { registerContinuityAgent } from "./agents/continuity.ts"
 import { registerCriticAgent } from "./agents/critic.ts"
 import { registerPlannerAgent } from "./agents/planner.ts"
 import { registerWriterAgent } from "./agents/writer.ts"
+import { handleNovelBeats, parseBeatsArgs } from "./commands/novel-beats.ts"
+import { handleNovelBible, parseBibleArgs } from "./commands/novel-bible.ts"
+import { handleNovelChoices, parseChoicesArgs } from "./commands/novel-choices.ts"
+import { handleNovelOutline, parseOutlineArgs } from "./commands/novel-outline.ts"
 import { handleNovelWrite } from "./commands/novel-write.ts"
 import { openApprovalGate } from "./editor/gate.ts"
 import { helpText, resolveLanguage } from "./i18n/index.ts"
@@ -33,6 +37,11 @@ import { registerDirectorTool } from "./orchestrator/director.ts"
 import { loadRouteTable, matchRoute, type RouteTable } from "./orchestrator/route.ts"
 import { resolveNovelRepo } from "./state/path-resolver.ts"
 import { registerStatusWidget } from "./tmux/widget.ts"
+import { registerBeatsTool } from "./tools/beats.ts"
+import { registerBibleTool } from "./tools/bible.ts"
+import { registerChoicesTool } from "./tools/choices.ts"
+import { registerLookupWstPromptTool } from "./tools/lookup-wst-prompt.ts"
+import { registerOutlineTool } from "./tools/outline.ts"
 import { registerWikiSearchTool } from "./tools/wiki-search.ts"
 
 const ROUTE_PATH = "config/route.yaml"
@@ -157,10 +166,9 @@ export default function (pi: ExtensionAPI): void {
 				return
 			}
 
-			// ADR-0004 rule `explicit_over_implicit`: explicit /novel write
-			// bypasses the LLM tool loop and runs the Phase 0.5 substrate.
-			if (subcommand === "write") {
-				await handleNovelWrite(ctx, undefined, { language: langFlag })
+			// ADR-0004 rule `explicit_over_implicit`: explicit /novel write and
+			// /novel bible bypass the LLM tool loop.
+			if (await runExplicitNovelSubcommand(subcommand, trimmed, langFlag, ctx)) {
 				return
 			}
 
@@ -210,6 +218,64 @@ export default function (pi: ExtensionAPI): void {
 
 	registerStatusWidget(pi)
 	registerWikiSearchTool(pi)
+	registerLookupWstPromptTool(pi)
+	registerBibleTool(pi)
+	registerOutlineTool(pi)
+	registerBeatsTool(pi)
+	registerChoicesTool(pi)
+}
+
+async function runExplicitNovelSubcommand(
+	subcommand: string,
+	trimmed: string,
+	langFlag: "en" | "zh" | undefined,
+	ctx: ExtensionCommandContext,
+): Promise<boolean> {
+	if (subcommand === "write") {
+		await handleNovelWrite(ctx, undefined, { language: langFlag })
+		return true
+	}
+	if (subcommand === "bible") {
+		const rest = trimmed.slice("bible".length).trim()
+		const parsed = parseBibleArgs(rest)
+		await handleNovelBible(ctx, undefined, {
+			stages: parsed.stages,
+			language: parsed.language ?? langFlag,
+		})
+		return true
+	}
+	if (subcommand === "outline") {
+		const rest = trimmed.slice("outline".length).trim()
+		const parsed = parseOutlineArgs(rest)
+		await handleNovelOutline(ctx, undefined, {
+			structure: parsed.structure,
+			premise: parsed.premise,
+			language: parsed.language ?? langFlag,
+		})
+		return true
+	}
+	if (subcommand === "beats") {
+		const rest = trimmed.slice("beats".length).trim()
+		const parsed = parseBeatsArgs(rest)
+		await handleNovelBeats(ctx, undefined, {
+			chapter: parsed.chapter,
+			chapters: parsed.chapters,
+			language: parsed.language ?? langFlag,
+		})
+		return true
+	}
+	if (subcommand === "choices") {
+		const rest = trimmed.slice("choices".length).trim()
+		const parsed = parseChoicesArgs(rest)
+		await handleNovelChoices(ctx, undefined, {
+			stages: parsed.stages,
+			genre: parsed.genre,
+			tags: parsed.tags,
+			language: parsed.language ?? langFlag,
+		})
+		return true
+	}
+	return false
 }
 
 function parseLangFlag(args: string): "en" | "zh" | undefined {

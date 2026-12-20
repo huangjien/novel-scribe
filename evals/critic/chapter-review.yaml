@@ -1,0 +1,9 @@
+input: |
+  Review this chapter draft excerpt and return actionable issues grouped by the
+  output schema: "Mara walked to the pier. The sea was calm. She thought about
+  the letter and went home."
+expects:
+  - actionable-issues
+  - evidence-grounded
+provenance: "prompts/critic.md — Output Schema and Anti-patterns: actionable, evidence-backed review issues"
+recorded: {}

@@ -30,6 +30,18 @@ export const TOOL_STRINGS_ZH: Readonly<Record<string, ToolStrings>> = {
 			"仅在希望得到纯 FTS5 BM25 结果（不调用 LLM）时设置 rerank=false。",
 		],
 	},
+	lookup_wst_prompt: {
+		label: "查询 WST 提示词",
+		description:
+			"通过 lookup_wst_prompt 按 prompt_key 查询 wst prompts 表中的提示词，优先使用请求的语言（en/zh），缺失时回落到另一语言。找到时返回提示词内容，否则返回带可用键列表的结构化未命中结果。",
+		promptSnippet: "按提示词键查询 wst 提示词模板，支持语言回落。",
+		promptGuidelines: [
+			"仅对 wst prompts 表中已存在的键使用 lookup_wst_prompt（snowflake 系列、character.convert、scene.convert、pattern.improve、story_line.improve、QA）。",
+			"传给 lookup_wst_prompt 的 prompt_key 必须与 wst 中存储的键完全一致（注意既有拼写，如 system.snowflake.expanded_sysnopsis）。",
+			"当 lookup_wst_prompt 返回 found=false 时不要盲目重试——继续使用本地阶段提示词并附加警告。",
+			"lookup_wst_prompt 从不抛错；请检查 details 中的 found 标志，而不是捕获异常。",
+		],
+	},
 	run_director: {
 		label: "调度器",
 		description:
@@ -89,6 +101,54 @@ export const TOOL_STRINGS_ZH: Readonly<Record<string, ToolStrings>> = {
 			"第 4 阶段的连续性是只读的。规范状态的变更通过 canon_propose（第 5 阶段）进行。",
 		],
 	},
+	delegate_to_bible: {
+		label: "故事圣经",
+		description:
+			"通过 delegate_to_bible 撰写上游故事圣经：world.md、politics.md 以及 characters/<id>/{profile,arc}.yaml。每个阶段带语料候选调用 LLM，校验 template_refs（Q44），并为每份草稿打开编辑器门禁。world 与 politics 定稿后还会写入 state/world-truth.yaml。",
+		promptSnippet: "通过编辑器门禁草稿撰写故事圣经（世界、政治、人物）。",
+		promptGuidelines: [
+			"当用户要求构建世界、政治或人物圣经时（路由 build_bible 或 /novel bible）使用 delegate_to_bible。",
+			"传入 stages=[world, politics, characters]（或子集）选择 delegate_to_bible 运行的圣经阶段；省略 stages 则运行全部三段。",
+			"delegate_to_bible 会写出 .md.draft / .yaml.draft 文件并打开编辑器门禁——作者必须批准每份草稿才会成为定稿。",
+			"若草稿被回滚，delegate_to_bible 会停止运行并返回已处理的阶段；不要自动重试剩余阶段。",
+		],
+	},
+	delegate_to_outline: {
+		label: "大纲",
+		description:
+			"通过 delegate_to_outline 按选中的 wst story_lines 结构撰写段落级故事大纲与故事线。要求故事圣经已定稿且存在 story/premise.md，运行时加载 system.snowflake_page，校验 template_refs（Q44），并为 story/outline.md 与 story/story-lines.yaml 打开编辑器门禁。",
+		promptSnippet: "通过编辑器门禁草稿撰写段落级大纲与故事线。",
+		promptGuidelines: [
+			"当用户要求故事大纲或情节大纲时（路由 build_outline 或 /novel outline）使用 delegate_to_outline。",
+			"向 delegate_to_outline 传入 structure=<story_lines id> 以选择特定结构；省略则取当前工作语言的第一条。",
+			"delegate_to_outline 在调用 LLM 之前要求 world/world.md、world/politics.md 与 characters/*/profile.yaml 均已定稿；请先运行 /novel bible。",
+			"delegate_to_outline 会写出 story/outline.md.draft 与 story/story-lines.yaml.draft 并打开编辑器门禁；若草稿被回滚，不要自动重试。",
+		],
+	},
+	delegate_to_beats: {
+		label: "章拍表",
+		description:
+			"通过 delegate_to_beats 基于已定稿大纲、其 story_lines 结构与 scene_templates 撰写章节拍表（story/beats/chapter-NNNN.md）。校验 template_refs（Q44），并为每章打开编辑器门禁。",
+		promptSnippet: "通过编辑器门禁草稿撰写章节拍表。",
+		promptGuidelines: [
+			"当用户要求章节拍表或细纲时（路由 build_beats 或 /novel beats）使用 delegate_to_beats。",
+			"向 delegate_to_beats 传入 chapter=<N> 撰写单章，或传入 chapters=<N>（1-8）撰写第 1..N 章；两者都省略则撰写第 1 章。",
+			"delegate_to_beats 在调用 LLM 之前要求 story/outline.md 已定稿；请先运行 /novel outline。",
+			"delegate_to_beats 会写出 story/beats/chapter-NNNN.md.draft 并打开编辑器门禁；若草稿被回滚，会停止本次运行且不自动重试。",
+		],
+	},
+	delegate_to_choices: {
+		label: "套路与情节选择",
+		description:
+			"通过 delegate_to_choices 撰写套路与剧情结构选择（story/choices/tropes.yaml 与 plot.yaml）。套路来自 writing_patterns，剧情结构来自 story_lines；每个选择给出 2-3 个具体方案并附带理由与风险，校验 template_refs（Q44），并为每份 YAML 草稿打开编辑器门禁。",
+		promptSnippet: "通过编辑器门禁草稿撰写套路与剧情结构选择。",
+		promptGuidelines: [
+			"当用户要求选择套路或剧情结构时（路由 build_choices 或 /novel choices）使用 delegate_to_choices。",
+			"向 delegate_to_choices 传入 stages=[tropes, plot]（或子集）选择要运行的阶段；省略 stages 则按顺序运行两个阶段。",
+			"向 delegate_to_choices 传入 genre=[...] 与 tags=[...] 过滤 writing_patterns 候选；英文小说没有 writing_patterns 来源，会产出空的 tropes 产物。",
+			"delegate_to_choices 在调用 LLM 之前要求 story/premise.md，会写出 story/choices/tropes.yaml.draft 与 plot.yaml.draft 并打开编辑器门禁；若草稿被回滚，会停止本次运行且不自动重试。",
+		],
+	},
 }
 
 export const STATUS_DISPLAY_ZH: Readonly<Record<WorkflowStatus, string>> = {
@@ -106,6 +166,14 @@ export const STATUS_DISPLAY_ZH: Readonly<Record<WorkflowStatus, string>> = {
 
 export const HELP_TEXT_ZH = `可用子命令：
   /novel write [章节] [--lang=<en|zh>]  — 在编辑器中打开章节；保存即标记为 drafted。
+  /novel bible [--world|--politics|--characters] [--lang=<en|zh>]
+                                         — 通过编辑器门禁撰写故事圣经（世界、政治、人物）。
+  /novel outline [--structure <id>] [--premise "..."] [--lang=<en|zh>]
+                                         — 通过编辑器门禁撰写段落级大纲与故事线。
+  /novel beats [--chapter N | --chapters N] [--lang=<en|zh>]
+                                         — 通过编辑器门禁撰写章节拍表。
+  /novel choices [--tropes|--plot] [--genre <g>] [--tags a,b] [--lang=<en|zh>]
+                                         — 通过编辑器门禁撰写套路与剧情结构选择。
   /novel help                            — 显示此消息。
   /novel <任意内容>                       — LLM 工具循环（run_director → delegate_to_<primary>）。
 
@@ -114,10 +182,15 @@ export const HELP_TEXT_ZH = `可用子命令：
   delegate_to_planner      — 计划阶段意图。
   delegate_to_critic       — 审阅意图。
   delegate_to_continuity   — 规范一致性（第 4 阶段：只读）。
+  delegate_to_bible        — 通过编辑器门禁撰写故事圣经（世界、政治、人物）（ADR-0014）。
+  delegate_to_outline      — 通过编辑器门禁撰写故事大纲与故事线（ADR-0014）。
+  delegate_to_beats        — 通过编辑器门禁撰写章节拍表（ADR-0014）。
+  delegate_to_choices      — 通过编辑器门禁撰写套路与剧情结构选择（ADR-0014）。
   run_director             — 路由表调度器（ADR-0004）。
   canon_propose            — 提议规范变更（第 5 阶段）。
   canon_approve            — 规范变更草稿的编辑器关卡（第 6.6 阶段）。
   wiki_search              — LLM 维基：精选前 N 个参考模板（第 8 阶段）。
+  lookup_wst_prompt        — 按提示词键查询 wst 提示词并支持语言回落（ADR-0014）。
 `
 
 export const ERROR_MESSAGES_ZH = {
@@ -141,4 +214,40 @@ export const ERROR_MESSAGES_ZH = {
 	wiki_packet_degraded: (reason: string) =>
 		`本数据包的维基参考不可用（写作将继续，不带参考模板）：${reason}`,
 	wiki_rerank_budget: "本数据包组装的维基重排预算已耗尽——回退为 BM25 排序。",
+	bible_missing_premise: (path: string) =>
+		`未找到故事梗概：${path}。请先创建 story/premise.md（一段话梗概），再运行 /novel bible。`,
+	bible_no_corpus: (stage: string) =>
+		`圣经阶段「${stage}」的维基语料不可用，或没有匹配的模板。请检查 .pi/settings.json 中的 "wikiDbPath" 或恢复 wst 快照。`,
+	bible_invalid_output: (detail: string) =>
+		`圣经阶段的 LLM 输出无效：${detail}。请重新运行 /novel bible。`,
+	bible_invalid_template_refs: (stage: string) =>
+		`圣经阶段「${stage}」必须从 wikiReferences 候选中引用至少 1 条有效的 template_refs 条目（Q44）。`,
+	outline_missing_premise: (path: string) =>
+		`未找到故事梗概：${path}。请先创建 story/premise.md 或传入 --premise "..."，再运行 /novel outline。`,
+	outline_bible_not_finalized: (detail: string) =>
+		`故事圣经尚未定稿：${detail}。请先运行 /novel bible 并批准门禁草稿，再运行 /novel outline。`,
+	outline_structure_not_found: (detail: string) =>
+		`大纲结构不可用：${detail}。请检查 .pi/settings.json 中的 "wikiDbPath"，或传入有效的 --structure id。`,
+	outline_invalid_output: (detail: string) =>
+		`大纲阶段的 LLM 输出无效：${detail}。请重新运行 /novel outline。`,
+	outline_invalid_template_refs: (stage: string) =>
+		`大纲阶段「${stage}」必须从 wikiReferences 候选中引用至少 1 条有效的 template_refs 条目（Q44）。`,
+	beats_outline_not_finalized: (detail: string) =>
+		`故事大纲尚未定稿：${detail}。请先运行 /novel outline 并批准门禁草稿，再运行 /novel beats。`,
+	beats_no_corpus: (detail: string) =>
+		`拍表语料不可用：${detail}。请检查 .pi/settings.json 中的 "wikiDbPath" 或恢复 wst 快照。`,
+	beats_invalid_output: (detail: string) =>
+		`拍表阶段的 LLM 输出无效：${detail}。请重新运行 /novel beats。`,
+	beats_invalid_template_refs: (stage: string) =>
+		`拍表阶段「${stage}」必须从 wikiReferences 候选中引用至少 1 条有效的 template_refs 条目（Q44）。`,
+	choices_missing_premise: (path: string) =>
+		`未找到故事梗概：${path}。请先创建 story/premise.md，再运行 /novel choices。`,
+	choices_no_corpus: (stage: string) =>
+		`选择阶段「${stage}」的维基语料不可用。请检查 .pi/settings.json 中的 "wikiDbPath" 或恢复 wst 快照。`,
+	choices_invalid_output: (detail: string) =>
+		`选择阶段的 LLM 输出无效：${detail}。请重新运行 /novel choices。`,
+	choices_invalid_template_refs: (stage: string) =>
+		`选择阶段「${stage}」必须从 wikiReferences 候选中引用有效的 template_refs 条目（Q44）。`,
+	planner_upstream_gate: (detail: string) =>
+		`规划者上游门禁拦截了本次规划：${detail}。请先用 /novel beats 定稿并批准所需拍表再规划。`,
 } as const

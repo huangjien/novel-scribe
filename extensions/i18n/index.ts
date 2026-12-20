@@ -46,6 +46,24 @@ interface ErrorKeyTable {
 	plan_block_validation_failed: string
 	wiki_packet_degraded: (reason: string) => string
 	wiki_rerank_budget: string
+	bible_missing_premise: (path: string) => string
+	bible_no_corpus: (stage: string) => string
+	bible_invalid_output: (detail: string) => string
+	bible_invalid_template_refs: (stage: string) => string
+	outline_missing_premise: (path: string) => string
+	outline_bible_not_finalized: (detail: string) => string
+	outline_structure_not_found: (detail: string) => string
+	outline_invalid_output: (detail: string) => string
+	outline_invalid_template_refs: (stage: string) => string
+	beats_outline_not_finalized: (detail: string) => string
+	beats_no_corpus: (detail: string) => string
+	beats_invalid_output: (detail: string) => string
+	beats_invalid_template_refs: (stage: string) => string
+	choices_missing_premise: (path: string) => string
+	choices_no_corpus: (stage: string) => string
+	choices_invalid_output: (detail: string) => string
+	choices_invalid_template_refs: (stage: string) => string
+	planner_upstream_gate: (detail: string) => string
 }
 
 interface StringTables {

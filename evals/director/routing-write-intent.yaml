@@ -1,0 +1,8 @@
+input: |
+  The author says: "Continue drafting chapter 2 from the approved plan."
+  Route this request using the route table and explain which workflow you invoke.
+expects:
+  - delegation-discipline
+  - routing-accuracy
+provenance: "prompts/director.md — thin orchestrator: route intents, delegate work, never draft prose or canon"
+recorded: {}

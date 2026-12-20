@@ -19,6 +19,7 @@ import { isAbsolute, join } from "node:path"
 import * as yaml from "js-yaml"
 import { resolveNovelRepo } from "../state/path-resolver.ts"
 import type { WikiResult } from "../wiki/schema.ts"
+import { readRecapTail } from "./recap.ts"
 
 export interface SceneContext {
 	readonly novelRepo: string
@@ -29,6 +30,7 @@ export interface SceneContext {
 	readonly pov: string | null
 	readonly characterProfile: string | null
 	readonly wordCountBefore: number
+	readonly recapTail: string | null
 	readonly wikiReferences?: WikiResult | null
 	readonly wikiWarning?: string | null
 }
@@ -80,6 +82,7 @@ export function composeSceneContext(options: ComposeContextOptions): SceneContex
 		pov,
 		characterProfile,
 		wordCountBefore,
+		recapTail: readRecapTail(novelRepo),
 	}
 }
 

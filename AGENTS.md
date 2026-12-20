@@ -9,7 +9,7 @@
 - **Name:** pi-novel-scribe — Pi extension for autonomous long-form novel writing
 - **Runtime:** [Pi](https://github.com/earendil-works/pi) v1.4.0 (peer deps declared `"*"`; typecheck + tests run against the 1.4.0 type doubles)
 - **Language:** TypeScript (erasable syntax only — see [Conventions](#conventions))
-- **Status:** v0.1, v0.2, v0.3, and v0.4 milestones complete (15 implementation phases shipped; v0.4 = Phase 15 prompt improvement per ADR-0013 Q33–Q38 — all 10 agent prompt files in `prompts/*.md` + `prompts/zh/*.md` rewritten to the wst structural template). `pi-novel-architecture-review.md` v0.4 with Q1–Q38 locked; 390/390 tests passing.
+- **Status:** v0.1 through v0.5 milestones complete (15 phases + v0.5 upstream authoring stages per ADR-0014 Q39–Q45: `/novel bible`, `/novel outline`, `/novel beats`, `/novel choices`, `lookup_wst_prompt`, rolling recap, prompt evals). Q1–Q45 locked; 592/592 tests passing.
 - **Primary principle:** Pi is the runtime; the extension provides novel-specific orchestration. The author remains the final authority on canon.
 
 ## Where to look
@@ -17,6 +17,7 @@
 | Need                                                      | Read                                                                                                                                    |
 | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | **Design decisions, schemas, workflows, agent contracts** | [pi-novel-architecture-review.md](./pi-novel-architecture-review.md) — the spec                                                         |
+| **v0.5 upstream stage design + decisions**                 | [docs/plans/2026-12-20-upstream-authoring-stages-design.md](./docs/plans/2026-12-20-upstream-authoring-stages-design.md) · [ADR-0014](./docs/adr/0014-upstream-authoring-stages.md) |
 | **Pi extension API, events, tools, commands**             | [pi docs: extensions](https://pi.dev/docs/extensions) · [packages](https://pi.dev/docs/packages) · [skills](https://pi.dev/docs/skills) |
 | **Global orchestrator** (Major + 7 specialists)           | `~/.agents/AGENTS.md`                                                                                                                   |
 | **Global engineering rules**                              | `~/.copilot/copilot-instructions.md`                                                                                                    |
@@ -34,6 +35,8 @@ npm run typecheck                               # tsc --noEmit
 npm run lint                                    # biome check
 npm run format                                  # biome format --write
 npm run check                                   # lint + typecheck (matches pi convention)
+npm run eval                                    # structural prompt evals (CI-safe; fingerprints vs evals/ snapshots)
+npm run eval:judge -- --judge mock-alt --generator mock  # judge layer (providers must differ)
 
 # Try the extension locally without installing
 pi -e ./extensions/index.ts                     # load extension from cwd
@@ -100,8 +103,10 @@ flowchart LR
 | **Novel State**     | Durable canonical information (characters, world, story, chapters, foreshadowing)              | The user's novel repo, not this one |
 | **External editor** | `$VISUAL` → `$EDITOR` → platform default; awaited, before/after diff                           | `extensions/editor/`                |
 | **Workflows**       | Resumable state machines exposed as slash commands                                             | `extensions/workflow/`              |
+| **Upstream stages** | `/novel bible`, `/novel outline`, `/novel beats`, `/novel choices` — gated authored state       | `extensions/stages/`                |
+| **Prompt evals**    | Structural envelope snapshots + judge layer with provider separation                          | `scripts/prompt-eval.ts`, `evals/`  |
 
-Slash commands (MVP): `/novel plan`, `/novel write`, `/novel review`, `/novel revise`, `/novel continue`.
+Slash commands: `/novel write`, `/novel bible`, `/novel outline`, `/novel beats`, `/novel choices`, `/novel plan`, `/novel review`, `/novel revise`, `/novel continue`, `/novel help`. Upstream stages are explicit subcommands (bypass the LLM tool loop); LLM routes exist for each (`build_bible`, `build_outline`, `build_beats`, `build_choices`).
 
 ### Five hard design rules
 
@@ -115,7 +120,7 @@ These are non-negotiable. Violating any of them breaks the system.
 
 ---
 
-## Layout (current — v0.3 shipped)
+## Layout (current — v0.5 shipped)
 
 ```
 pi-novel-scribe/
@@ -126,11 +131,12 @@ pi-novel-scribe/
 │
 ├── extensions/                 # pi auto-loads from this convention dir
 │   ├── index.ts                # ExtensionAPI default export; registers Director + 5 agents + status widget + wiki_search tool
-│   ├── commands/novel-write.ts # /novel write handler
+│   ├── commands/              # novel-write.ts, novel-bible.ts, novel-outline.ts, novel-beats.ts, novel-choices.ts
+│   ├── stages/                # bible, outline, beats, choices runners + corpus readers, gate/template-ref helpers, planner-gate.ts
 │   ├── agents/                 # director, planner, writer, critic, continuity (LLM-driven via ctx.modelRegistry.complete)
 │   ├── orchestrator/           # director.ts (registers the Director tool) + route.ts (loadRouteTable, matchRoute, phrase > keyword priority)
 │   ├── novel/                  # schemas, canon, canon-approval, continuity (read), continuity-refresh,
-│   │                           #   context, plan-context, critic-context, resume-scan, requires-state, yaml-extract
+│   │                           #   context, plan-context, critic-context, resume-scan, requires-state, yaml-extract, recap
 │   ├── editor/                 # open.ts (VISUAL/EDITOR + platform fallback, Injection), gate.ts (openApprovalGate + decideOutcome)
 │   ├── state/path-resolver.ts  # novelRepo resolution (Q1 / ADR-0001)
 │   ├── workflow/               # status.ts (10-status enum + frontmatter parser/serializer),
@@ -140,19 +146,24 @@ pi-novel-scribe/
 │   │                           #   fts.ts (FTS5 BM25 candidates), rerank.ts (LLM top-5),
 │   │                           #   index.ts (public searchWiki entry)
 │   │                           # ADR-0008: cache.ts (session-scoped in-memory rerank cache + budget),
-│   │                           #   context.ts (deterministic query derivation + packet injection + Q22 validation)
-│   └── tools/wiki-search.ts    # pi tool wrapper for the wiki
+│   │                           #   context.ts (deterministic query derivation + packet injection + Q22 validation),
+│   │                           #   prompt.ts (lookup_wst_prompt query over the prompts table)
+│   ├── i18n/prompts.ts         # AGENT_NAMES / STAGE_NAMES + loadAgentPrompt / loadStagePrompt
+│   └── tools/                  # wiki-search.ts, lookup-wst-prompt.ts, bible.ts, outline.ts, beats.ts, choices.ts
 │
-├── config/route.yaml           # 9 intents (write, plan, review, revise, continue, inspect, investigate, approve, reject)
-├── prompts/                    # agent prompt templates (Markdown, en + zh, loaded by Writer/Planner/Critic at runtime)
+├── config/route.yaml           # 13 intents (chapter routes + build_bible, build_outline, build_beats, build_choices)
+├── prompts/                    # agent prompts (prompts/<agent>.md + prompts/zh/) and stage prompts (prompts/stages/ + prompts/zh/stages/)
+├── scripts/prompt-eval.ts      # two-layer prompt eval (npm run eval / eval:judge)
+├── evals/                      # prompt eval cases, envelope snapshots, report.yaml
 │
-├── tests/                      # 34 vitest spec files (390 tests)
+├── tests/                      # 58 vitest spec files (592 tests)
 │   └── _helpers/               # fakePi.ts (captures registered tools), fakeChild.ts (EventEmitter-based spawn),
 │                               #   wikiFixture.ts (shared FTS5 SQLite fixture for wiki packet tests)
 │
 └── docs/
     ├── README.md               # doc index
-    ├── adr/                    # 13 ADRs (0001–0013)
+    ├── adr/                    # 14 ADRs (0001–0014)
+    ├── plans/                  # milestone design docs + index
     └── phase-7/README.md       # tmux UI stance + opt-in layout
 ```
 
@@ -186,8 +197,8 @@ pi-novel-scribe/
 - **Workflows are resumable.** States: `created → planning → planned → writing → drafted → human_editing → edited → continuity_check → reviewing → revision_required → approved → canonized`. Pi exiting during `human_editing` must not lose work. (§18)
 - **Human approval levels** (configurable per novel repo):
   - `0` automatic — read state, generate draft, generate review
-  - `1` notify — open editor
-  - `2` ask — proposed canon change
+  - `1` notify — session log only
+  - `2` ask — open the Q8 editor gate (proposed canon change, upstream stage drafts)
   - `3` explicit approval — major storyline change, replace substantial existing prose, delete established canon (§15)
 - **Recursion limits are mandatory.** Every delegated operation carries `max_agent_depth`, `max_subagents`, `max_iterations`, `max_tokens`, `max_time`. The Director must eventually require human judgment. (§22)
 - **Don't duplicate what the novel repo will own.** This extension is stateless across novels — the novel repository holds `world/`, `characters/`, `story/`, `chapters/`, `reviews/`, `state/`. Don't import novel data into the extension; use the configured `novelRepo` path.
@@ -208,7 +219,8 @@ These come from `~/.copilot/copilot-instructions.md` and apply unless this file 
 
 ## Project status
 
-- **Shipped (v0.1–v0.4, 15 phases):** design lock + substrate, 5 agents, workflow engine, tmux widget, LLM wiki (BM25 + embedding retrieval), i18n (en + zh), wiki-first context, multi-chapter planning, sample novel + CI smoke, writer frontmatter safety, embedding retrieval eval, prompt improvement (10 files → wst structural template). 390/390 tests passing. Full phase-by-phase log in [.planning/STATE.md](.planning/STATE.md).
-- **Pending (v0.5+, unscheduled):** wst `prompts` table ingestion, `lookup_wst_prompt` tool, soft-fallback semantics (ADR-0013 §6 / Q38).
+- **Shipped (v0.1–v0.4, 15 phases):** design lock + substrate, 5 agents, workflow engine, tmux widget, LLM wiki (BM25 + embedding retrieval), i18n (en + zh), wiki-first context, multi-chapter planning, sample novel + CI smoke, writer frontmatter safety, embedding retrieval eval, prompt improvement (10 files → wst structural template).
+- **Shipped (v0.5, ADR-0014 Q39–Q45):** `lookup_wst_prompt` with language fallback and soft misses; `/novel bible` (world / politics / characters + gated `world-truth.yaml`); `/novel outline` (structure + snowflake prompt + `story-lines.yaml`); `/novel beats` + opt-in planner gate; `/novel choices` (tropes + plot); rolling `story/recap.md`; two-layer prompt eval; orphan-prompt registry test; 7 new CONTEXT.md terms. 592/592 tests passing. Full log in [.planning/STATE.md](.planning/STATE.md).
+- **Pending (v0.5+):** subagent split (ADR-0005), archetype corpus connection, Continuity `arc.yaml` stage validation, real-network judge providers. Approval-level wording reconciled with `CONTEXT.md` Q8.
 
-> **Design contracts:** `docs/adr/0006-llm-wiki.md` (wiki), `docs/adr/0007-multilingual.md` (i18n), `docs/adr/0008-wiki-first-context.md` (packet injection, amends ADR-0006 §6), `docs/adr/0009-multi-chapter-planning.md` (batch planning), `docs/adr/0010-sample-novel-and-ci-smoke.md` (sample + offscreen smoke), `docs/adr/0011-multi-chapter-tool-param.md` (tool param), `docs/adr/0012-v0-3-writer-safety-and-embedding-eval.md` (v0.3, Q28–Q32), `docs/adr/0013-v0-4-prompt-improvement.md` (v0.4 scope, Q33–Q38), `docs/phase-7/README.md` (tmux/UI stance).
+> **Design contracts:** `docs/adr/0006-llm-wiki.md` (wiki), `docs/adr/0007-multilingual.md` (i18n), `docs/adr/0008-wiki-first-context.md` (packet injection, amends ADR-0006 §6), `docs/adr/0009-multi-chapter-planning.md` (batch planning), `docs/adr/0010-sample-novel-and-ci-smoke.md` (sample + offscreen smoke), `docs/adr/0011-multi-chapter-tool-param.md` (tool param), `docs/adr/0012-v0-3-writer-safety-and-embedding-eval.md` (v0.3, Q28–Q32), `docs/adr/0013-v0-4-prompt-improvement.md` (v0.4 scope, Q33–Q38), `docs/adr/0014-upstream-authoring-stages.md` (v0.5, Q39–Q45), `docs/plans/2026-12-20-upstream-authoring-stages-design.md` (v0.5 design), `docs/phase-7/README.md` (tmux/UI stance).

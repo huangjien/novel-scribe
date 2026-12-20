@@ -114,6 +114,8 @@ function mergeCandidateSets(
 
 export { openWikiDb, resolveWikiDbPath } from "./db.ts"
 export { buildFtsQuery, ftsSearch, ftsSearchAll } from "./fts.ts"
+export type { LookupWstPromptResult } from "./prompt.ts"
+export { lookupWstPrompt } from "./prompt.ts"
 export {
 	buildRerankPrompt,
 	parseRerankResponse,

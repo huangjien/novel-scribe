@@ -1,0 +1,34 @@
+case: opening-draft
+agent: writer
+prompt_hash: sha256:17343043d46c904a591b2e0d789f2e4190c7c04801871ca546ba501213a1fe39
+envelopes:
+  en:
+    path: prompts/writer.md
+    bytes: 4834
+    content_sha256: sha256:22f86f17507e98427f286e30ee9a91ba9377ce54149745488da237be68a6657b
+    sections:
+      - '## Identity'
+      - '## Core Objective'
+      - '## Input Contract'
+      - '## Critical Constraints'
+      - '## Procedure'
+      - '## Output Schema'
+      - '## Anti-patterns'
+      - '## Failure conditions'
+    input_bytes: 202
+    input_sha256: sha256:674860a01f582f238a8f76a86eb6976be4456c2ea23dbaae708184d6ee3d559f
+  zh:
+    path: prompts/zh/writer.md
+    bytes: 4317
+    content_sha256: sha256:1739aaba13fb931c91251b4ba1a4718fc1edef0c1fc5e94d4001d2d37c5756f7
+    sections:
+      - '## 身份'
+      - '## 核心目标'
+      - '## 输入契约'
+      - '## 硬约束'
+      - '## 流程'
+      - '## 输出模式'
+      - '## 反模式'
+      - '## 失败条件'
+    input_bytes: 202
+    input_sha256: sha256:674860a01f582f238a8f76a86eb6976be4456c2ea23dbaae708184d6ee3d559f

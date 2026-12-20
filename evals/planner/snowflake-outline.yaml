@@ -1,0 +1,8 @@
+input: |
+  Given the premise and one paragraph of world facts, produce the next planning
+  artifact without skipping the gate or inventing approved canon.
+expects:
+  - structure-completeness
+  - input-discipline
+provenance: "prompts/planner.md — Input Contract and Output Schema: plan from approved inputs only"
+recorded: {}

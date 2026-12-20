@@ -18,7 +18,9 @@
 		"check": "biome check && tsc --noEmit",
 		"test": "vitest run",
 		"coverage": "vitest run --coverage",
-		"watch": "vitest"
+		"watch": "vitest",
+		"eval": "node --experimental-strip-types scripts/prompt-eval.ts",
+		"eval:judge": "node --experimental-strip-types scripts/prompt-eval.ts --judge"
 	},
 	"peerDependencies": {
 		"@earendil-works/pi-ai": "*",

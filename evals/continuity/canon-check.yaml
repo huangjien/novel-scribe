@@ -1,0 +1,8 @@
+input: |
+  Check this proposed change against canon: Mara learns the keeper is her uncle
+  in chapter 2, although canon states she does not learn this until chapter 9.
+expects:
+  - canon-fidelity
+  - contradiction-detection
+provenance: "prompts/continuity.md — Critical Constraints: validate against canon and report contradictions"
+recorded: {}

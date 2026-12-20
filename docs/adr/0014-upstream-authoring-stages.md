@@ -19,7 +19,7 @@ Corpus facts measured against the snapshot `scribe-2026-08-07-authorconsole-rest
 | `character_templates` | 49 | content is Chinese; `language_code` says 48 `en` + 1 `zh`, so the column cannot drive filtering |
 | `story_lines` | 13 | 6 `en` + 7 `zh`; the same structures appear in both languages |
 | `scene_templates` | 30 | no category column; 9 physical, 21 historical / military / political; `scene_synopses` empty for all 30, content is in `scene_summaries` |
-| `prompts` | 26 | 17 distinct keys; `system.snowflake_page` has `en` 2644 and `zh` 1248 chars; some keys are single-language; `system.snowflake.expanded_sysnopsis` is a typo key in `zh` |
+| `prompts` | 26 | 16 distinct keys; `system.snowflake_page` has `en` 2644 and `zh` 1248 chars; some keys are single-language; `system.snowflake.expanded_sysnopsis` is a typo key in `zh` |
 
 Archetypes live as files in the wst repo (`data/archetypes/<lang>/*.yaml`), not in the DB. `resolveWikiDbPath()` does not resolve that directory, and the `zh-CN` / `zh-TW` files still carry English `core_traits`. They are not connected in v0.5.
 

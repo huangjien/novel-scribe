@@ -308,5 +308,128 @@ novel-writing) and is overridable per-novel via `.pi/novel-state.yaml`.
 
 ---
 
+## Upstream authoring (v0.5)
+
+### **Upstream stage**
+
+One of the four authoring stages that run before the chapter pipeline: `/novel bible`, `/novel outline`, `/novel beats`, `/novel choices`. Each stage reads `story/premise.md`, receives deterministic corpus candidates, must record `template_refs` (Q44), and writes drafts through the editor gate. Its artifacts are authored state, never canon.
+
+_Avoid_: chapter pipeline, planner step
+
+**Relationships:** An upstream stage precedes the Planner. `/novel bible` must finalize before `/novel outline`, `/novel outline` before `/novel beats`; `/novel choices` requires only the premise. When `story/beats/` exists, the Planner gate requires finalized beat sheets.
+
+**Example dialogue:**
+
+- Author: "Draft the chapter."
+- Agent: "The beat sheet for chapter 1 is missing. Run `/novel beats` first."
+
+**Flagged ambiguities:** "Stage" also names workflow status values (planned, drafted, and so on). Upstream stage always means one of the four authoring commands.
+
+> **Decision:** Four upstream stages run in pi-novel-scribe before the chapter pipeline. (Locked 2026-12-20, ADR-0014 Q39.)
+
+### **Story bible**
+
+The upstream setting corpus produced by `/novel bible`: `world/world.md` (physical world), `world/politics.md` (political order), and `characters/<id>/profile.yaml` plus `characters/<id>/arc.yaml`. Each artifact carries `template_refs` and passes the editor gate. The bible is authored state; facts enter canon only through approved prose.
+
+_Avoid_: canon, world-truth
+
+**Relationships:** The bible is the prerequisite for `/novel outline`. Character profiles feed the Planner and Writer; the plot gate reads `world/*.md` and character ids as the `bibleSummary`.
+
+**Example dialogue:**
+
+- Author: "Set up the world and characters."
+- Agent: "`/novel bible` will draft world, politics, and characters; each draft opens in your editor for approval."
+
+**Flagged ambiguities:** `state/world-truth.yaml` is not part of the bible. It holds violation-checkable facts derived from the finalized world and politics files.
+
+> **Decision:** Story bible artifacts are authored state gated by the editor; facts enter canon only through approved prose. (Locked 2026-12-20, ADR-0014 Q42.)
+
+### **Template ref**
+
+A citation record shaped `{table, id, how_used}` (Q22, Q44) naming a corpus row and how an artifact uses it. Markdown artifacts store it in YAML frontmatter under `template_refs`; YAML artifacts store it at the top level. Every cited `(table, id)` must come from the stage's retrieved candidates.
+
+_Avoid_: citation, source note
+
+**Relationships:** Upstream stages validate `template_refs` before writing a draft. The Planner and Writer enforce the same shape on chapter plans (Q22).
+
+**Example dialogue:**
+
+- Author: "Why does the beat sheet cite this scene template?"
+- Agent: "Its `template_refs` entry names the `scene_templates` row and the beat it shaped."
+
+**Flagged ambiguities:** A `template_ref` documents provenance; it is not a command to copy the template.
+
+> **Decision:** Every upstream artifact records `template_refs` drawn from its retrieved candidates. (Locked 2026-12-20, ADR-0014 Q44.)
+
+### **Beat sheet**
+
+The per-chapter upstream artifact at `story/beats/chapter-NNNN.md`: chapter goal, conflict, cast, linked story lines, ordered beats, and foreshadowing plant/payoff entries. Its beat skeleton comes from the selected `story_lines` structure and its scene skeleton from `scene_templates` candidates.
+
+_Avoid_: chapter plan
+
+**Relationships:** `/novel beats` requires a finalized `story/outline.md`. Once `story/beats/` exists, the Planner gate requires the chapter's beat sheet before `delegate_to_planner` runs; batch planning also requires `story/outline.md`.
+
+**Example dialogue:**
+
+- Author: "Plan chapters 1 through 3."
+- Agent: "Planning is blocked until beat sheets for chapters 1, 2, and 3 are finalized."
+
+**Flagged ambiguities:** A beat sheet is upstream authored intent. A chapter plan is the Planner's per-scene decomposition written into chapter frontmatter.
+
+> **Decision:** When `story/beats/` exists, the Planner gate requires a finalized beat sheet per target chapter; batch planning also requires a finalized outline. (Locked 2026-12-20, ADR-0014 Q41.)
+
+### **Choice set**
+
+The trope and plot-structure decisions at `story/choices/tropes.yaml` and `story/choices/plot.yaml`. Each item records `chosen`, `alternatives`, `rationale`, and `template_ref`, with 2 to 3 concrete schemes carrying why-fits and risks. The draft starts at `status: refining`; the author keeps one scheme and saves to promote it.
+
+_Avoid_: option list
+
+**Relationships:** Tropes draw candidates from `writing_patterns` (filtered by genre and tags; English books skip this source and allow an empty artifact). Plot choices draw candidates from `story_lines`. The choice set is authored state.
+
+**Example dialogue:**
+
+- Author: "Pick the main trope."
+- Agent: "Three concrete schemes are drafted; keep one in `chosen`, delete the rest, and save the file."
+
+**Flagged ambiguities:** "Plot choice" names a `story/choices/plot.yaml` item, not a Planner chapter plan.
+
+> **Decision:** Choice artifacts start at `status: refining` and are edited and saved through the same editor gate as other upstream drafts. (Locked 2026-12-20, ADR-0014 Q41.)
+
+### **Rolling recap**
+
+The human-editable running summary at `story/recap.md`. After each chapter draft, the Writer appends one entry of at most 200 characters; the last 800 characters are fed into the next chapter's Writer context so long novels carry summaries instead of full prose.
+
+_Avoid_: summary file, canon recap
+
+**Relationships:** The Writer appends entries after merging prose into the chapter; no editor gate is attached. The recap is authored state and may go stale.
+
+**Example dialogue:**
+
+- Author: "Fix the recap entry for chapter 2."
+- Agent: "Edit `story/recap.md` directly; the next chapter draft will read the tail."
+
+**Flagged ambiguities:** Recap entries never override canon or world truth.
+
+> **Decision:** Rolling recap is authored state, appended by the Writer without an approval gate. (Locked 2026-12-20, ADR-0014 Q45.)
+
+### **World truth**
+
+The authored fact file `state/world-truth.yaml` with a top-level `truths` list of short, violation-checkable statements. `/novel bible` builds `state/world-truth.yaml.draft` from the frontmatter `truths` of finalized `world/world.md` and `world/politics.md`; saving the draft promotes it.
+
+_Avoid_: world bible
+
+**Relationships:** Continuity reads world truth as the authority for consistency checks. `world/*.md` carry atmosphere and description; world truth keeps only facts that prose can violate.
+
+**Example dialogue:**
+
+- Author: "Can a character fly here?"
+- Agent: "Not unless `state/world-truth.yaml` lists flight as a world truth."
+
+**Flagged ambiguities:** Atmosphere and sensory detail belong in `world/*.md`, not in world truth.
+
+> **Decision:** World truth is the single authority for violation-checkable world facts; `world/*.md` supply narrative description. (Locked 2026-12-20, ADR-0014 Q41.)
+
+---
+
 <!-- open terms, not yet resolved, go below -->
 

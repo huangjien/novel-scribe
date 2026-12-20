@@ -9,7 +9,7 @@ specific doc only when you know what you're looking for.
 | --------------------------------------------------------------------- | ------------------------------------------ | ----------------------------------------------------- |
 | [README.md](../README.md)                                             | humans (project landing)                   | You want a 60-second tour.                            |
 | [AGENTS.md](../AGENTS.md)                                             | agent tools (Copilot / Claude / Pi itself) | You need conventions, commands, status table.         |
-| [CONTEXT.md](../CONTEXT.md)                                           | all                                        | You want the canonical glossary of 16 locked terms.   |
+| [CONTEXT.md](../CONTEXT.md)                                           | all                                        | You want the canonical glossary of 23 locked terms.   |
 | [pi-novel-architecture-review.md](../pi-novel-architecture-review.md) | design reviewers                           | You want the original spec (v0.4) and the Update Log. |
 | [.planning/STATE.md](../.planning/STATE.md)                           | maintainers                                | You want milestone + phase + ADR tracking.            |
 
@@ -44,7 +44,7 @@ holds the design itself. Index: [`plans/index.md`](./plans/index.md).
 
 | Plan                                                     | Status         | Covers                                                                                     |
 | -------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------ |
-| [2026-12-20-upstream-authoring-stages-design.md](./plans/2026-12-20-upstream-authoring-stages-design.md) | 设计待评审 | Upstream authoring stages — `/novel bible` / `outline` / `beats` / `choices`, `lookup_wst_prompt`, plus six conventions adopted from ai-video-factory. |
+| [2026-12-20-upstream-authoring-stages-design.md](./plans/2026-12-20-upstream-authoring-stages-design.md) | 已实现 | Upstream authoring stages — `/novel bible` / `outline` / `beats` / `choices`, `lookup_wst_prompt`, rolling recap, plus six conventions adopted from ai-video-factory. |
 
 ## Per-phase
 
@@ -61,7 +61,7 @@ with their conventions captured in `AGENTS.md`.)
 ```mermaid
 flowchart TD
     R["README.md<br/>humans: 60-second tour"] --> A["AGENTS.md<br/>agent tools + humans: conventions, commands, status"]
-    R --> C["CONTEXT.md<br/>all: 16 locked terms (glossary)"]
+    R --> C["CONTEXT.md<br/>all: 23 locked terms (glossary)"]
     R --> AR["pi-novel-architecture-review.md<br/>design reviewers: v0.4 + Update Log"]
     R --> S[".planning/STATE.md<br/>maintainers: phase + ADR tracking"]
     R --> D[docs/]

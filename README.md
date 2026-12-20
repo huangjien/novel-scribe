@@ -1,7 +1,7 @@
 # pi-novel-scribe
 
 > **Pi extension for autonomous long-form novel writing.**
-> Status: **v0.1, v0.2, v0.3, and v0.4 milestones complete** (15 implementation phases shipped, **357/357 tests passing**). v0.5+ candidates (deferred per ADR-0013 §6): wst `prompts` table ingestion and the `lookup_wst_prompt` tool.
+> Status: **v0.1 through v0.5 milestones complete** (15 implementation phases + v0.5 upstream authoring stages, **592/592 tests passing**). v0.5 ships `/novel bible`, `/novel outline`, `/novel beats`, `/novel choices`, `lookup_wst_prompt`, rolling recap, and two-layer prompt evals ([ADR-0014](docs/adr/0014-upstream-authoring-stages.md)).
 
 A TypeScript [pi](https://pi.dev/) extension that orchestrates five agents
 (Director, Planner, Writer, Critic, Continuity) for novel writing. The
@@ -26,6 +26,8 @@ v0.1 ships the full vertical — substrate, agents, schemas, workflow engine, an
 - **Phase 13 Writer frontmatter safety** — `mergeProseIntoChapter` merges prose into the chapter's existing frontmatter instead of overwriting it; `chapter:` / `pov:` / `plan:` / `review:` survive every draft. Per [ADR-0012](docs/adr/0012-v0-3-writer-safety-and-embedding-eval.md) Q29.
 - **Phase 14 Embedding retrieval evaluation** — wiki search merges BM25 (FTS5) and 32-dim embedding candidates before the LLM rerank; a fixed 15-query ground-truth eval measured vector precision@1 0.933 vs BM25+LLM 0.867 → merged. Per [ADR-0012](docs/adr/0012-v0-3-writer-safety-and-embedding-eval.md) Q30/Q31.
 - **Phase 15 Prompt improvement** — all 10 agent system prompts (`prompts/*.md` + `prompts/zh/*.md`) rewritten to the wst structural template (Identity / Critical Constraints / Procedure / Output Schema / Anti-patterns), enforced by `tests/prompts.test.ts` structural invariants. Per [ADR-0013](docs/adr/0013-v0-4-prompt-improvement.md) Q33–Q38.
+- **v0.5 Upstream authoring stages** — `lookup_wst_prompt` (bilingual wst `prompts` lookup with soft misses); `/novel bible` (world / politics / characters + gated `state/world-truth.yaml`); `/novel outline` (structure template + runtime `system.snowflake_page` + `story/story-lines.yaml`); `/novel beats` with the opt-in planner gate (`story/beats/chapter-NNNN.md`); `/novel choices` (tropes + plot choices); rolling `story/recap.md`; orphan-prompt registry test; two-layer prompt evals (`npm run eval`, `npm run eval:judge`). Per [ADR-0014](docs/adr/0014-upstream-authoring-stages.md) Q39–Q45.
+
 ## Try it
 
 ```bash
@@ -35,6 +37,7 @@ npm install
 # Quality gates
 npm run check    # biome check + tsc --noEmit
 npm test         # vitest (offline; mocks ModelRegistry)
+npm run eval     # structural prompt eval against evals/ snapshots
 
 # Load the extension in pi from the workspace root
 pi -e ./extensions/index.ts
@@ -43,68 +46,55 @@ pi -e ./extensions/index.ts
 In pi, type:
 
 ```
+/novel bible                    # world / politics / characters (--world|--politics|--characters)
+/novel outline                  # structure + story-lines.yaml
+/novel beats --chapters 2       # chapter-NNNN.md beat sheets
+/novel choices                  # tropes.yaml + plot.yaml
 /novel write
 ```
 
-The next chapter file opens in your configured editor. Save and exit; the
-chapter's `status` frontmatter transitions to `drafted` (or to
-`human_editing` once the Writer path runs end-to-end).
+Each upstream stage drafts `.md.draft` / `.yaml.draft` artifacts and opens
+them in `$VISUAL` / `$EDITOR`; saving approves and promotes, quitting without
+saving rolls back. `/novel write` opens the next chapter file the same way.
 
 ## Layout
 
 ```
 extensions/
-  index.ts                       ExtensionAPI default export; registers Director + 5 agents + status widget
-  agents/
-    director.ts                  thin orchestrator (re-exports registerDirectorTool)
-    planner.ts                   writes plan: frontmatter via LLM
-    writer.ts                    writes prose: frontmatter via LLM
-    critic.ts                    writes review: frontmatter via LLM
-    continuity.ts                read + refresh modes (POV-derived knowledge)
-  orchestrator/
-    director.ts                  registers the Director tool, route-table driven
-    route.ts                     loadRouteTable + matchRoute (phrase > keyword > priority)
-  novel/
-    schemas.ts                   P0 schema interfaces + validators
-    canon.ts                     propose/validate/apply/deprecate lifecycle
-    canon-approval.ts            gate-decision → ApprovalOutcome
-    continuity.ts                parseScenesFromBody, deriveReaderKnowledgeAt, deriveCharacterKnowledgeAt, findDivergences
-    continuity-refresh.ts        writes state/character-beliefs.yaml (derived + authored overrides)
-    context.ts, plan-context.ts, critic-context.ts   scene-context packets
-    resume-scan.ts               chapters/ with non-terminal status
-    requires-state.ts            pre-LLM dispatch gates
-    yaml-extract.ts              shared YAML fence extractor
-  commands/novel-write.ts        /novel write handler
-  editor/
-    open.ts                      $VISUAL → $EDITOR → platform fallback (Injection type)
-    gate.ts                      openApprovalGate + decideOutcome (mtime-based)
+  index.ts                       ExtensionAPI export; explicit /novel subcommands + tool registration
+  agents/                        director/planner/writer/critic/continuity (LLM-driven)
+  commands/                      novel-write, novel-bible, novel-outline, novel-beats, novel-choices
+  stages/                        bible/outline/beats/choices runners + corpus readers, artifacts, template-refs, planner-gate
+  orchestrator/                  director.ts (run_director), route.ts (loadRouteTable + matchRoute)
+  novel/                         schemas, canon, continuity, context packets, requires-state, yaml-extract, recap
+  editor/                        open.ts ($VISUAL → $EDITOR), gate.ts (openApprovalGate)
   state/path-resolver.ts         novelRepo resolution (Q1 / ADR-0001)
-  workflow/
-    status.ts                    10-status enum + parseFrontmatter / serializeFrontmatter
-    transitions.ts               13-edge graph + canTransition + findPath (BFS)
-  tmux/widget.ts                 Phase 7 status widget (works without tmux)
-  wiki/
-    schema.ts, db.ts (node:sqlite via createRequire)
-    fts.ts (FTS5 BM25 candidates), rerank.ts (LLM top-5)
-    index.ts (public searchWiki entry)
-    cache.ts (ADR-0008: session-scoped rerank cache + budget)
-    context.ts (ADR-0008: deterministic query derivation + packet injection)
-  tools/wiki-search.ts           pi tool wrapper for wiki_search (tool name; ad-hoc lookups)
+  workflow/                      status.ts (10-status enum + frontmatter), transitions.ts (BFS paths)
+  tmux/widget.ts                 status widget (works without tmux)
+  wiki/                          schema, db, fts, rerank, vector, cache, context, prompt.ts (lookup_wst_prompt)
+  i18n/                          language resolution, prompts.ts (AGENT_NAMES / STAGE_NAMES loaders), strings/{en,zh}.ts
+  tools/                         wiki-search, lookup-wst-prompt, bible, outline, beats, choices
 config/
-  route.yaml                     9 intents (write, plan, review, revise, continue, inspect, investigate, approve, reject)
-tests/                           28 vitest spec files (270 tests)
+  route.yaml                     13 intents (chapter routes + build_bible/outline/beats/choices)
+prompts/
+  <agent>.md + zh/<agent>.md     five agent prompts (v0.4 template)
+  stages/<stage>.md + zh/stages/ four upstream stage prompts (bible, outline, beats, choices)
+scripts/prompt-eval.ts           structural + judge prompt eval runner
+evals/                           cases, envelope snapshots, report.yaml
+tests/                           58 vitest spec files (592 tests)
 ```
 
 ## Design docs
 
 | Doc                                                                | Purpose                                                                                                                                                          |
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [CONTEXT.md](CONTEXT.md)                                           | Canonical glossary of 16 locked architectural terms                                                                                                              |
-| [.planning/STATE.md](.planning/STATE.md)                           | Milestone + phase tracker (v0.1–v0.4 complete; v0.5+ deferred items per ADR-0013 §6)                                                    |
+| [CONTEXT.md](CONTEXT.md)                                           | Canonical glossary of 23 locked architectural terms                                                                                                              |
+| [.planning/STATE.md](.planning/STATE.md)                           | Milestone + phase tracker (v0.1–v0.5 complete)                                                                                                                   |
+| [docs/plans/2026-12-20-upstream-authoring-stages-design.md](docs/plans/2026-12-20-upstream-authoring-stages-design.md) | v0.5 upstream stages + six conventions design (已实现)                                                                                                             |
 | [pi-novel-architecture-review.md](pi-novel-architecture-review.md) | Original spec (v0.4 with Update Log)                                                                                                                             |
 | [AGENTS.md](AGENTS.md)                                             | Project guide for agent tools (conventions, rules)                                                                                                               |
 | [docs/README.md](docs/README.md)                                   | Project-wide doc index                                                                                                                                           |
-| [docs/adr/](docs/adr/)                                             | Architecture Decision Records (13 accepted; ADR-0008 amends ADR-0006 §6; ADR-0009 + 0010 cover v0.2; ADR-0012 covers v0.3 Q28–Q32; ADR-0013 covers v0.4 Q33–Q38) |
+| [docs/adr/](docs/adr/)                                             | Architecture Decision Records (14 accepted; ADR-0008 amends ADR-0006 §6; ADR-0009 + 0010 cover v0.2; ADR-0012 covers v0.3 Q28–Q32; ADR-0013 covers v0.4 Q33–Q38; ADR-0014 covers v0.5 Q39–Q45) |
 | [docs/phase-7/README.md](docs/phase-7/README.md)                   | tmux UI stance + opt-in layout                                                                                                                                   |
 
 ## License

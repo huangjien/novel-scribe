@@ -1,0 +1,34 @@
+case: chapter-review
+agent: critic
+prompt_hash: sha256:a7737cfdfd7bdedce8acc56f097217c798fdf8bf78fb509daf3ea4df1009f9e8
+envelopes:
+  en:
+    path: prompts/critic.md
+    bytes: 4394
+    content_sha256: sha256:9cf6c4feb34302fbcfb125d5902ee698e9c9411331cb4243b7322459613095d6
+    sections:
+      - '## Identity'
+      - '## Core Objective'
+      - '## Input Contract'
+      - '## Critical Constraints'
+      - '## Procedure'
+      - '## Output Schema'
+      - '## Anti-patterns'
+      - '## Failure conditions'
+    input_bytes: 182
+    input_sha256: sha256:985633a218050a91eb0d820a186f62ca8834bf63bd9e86a178f44a34572477e1
+  zh:
+    path: prompts/zh/critic.md
+    bytes: 4144
+    content_sha256: sha256:be0cfc5895c05c39717c151012d6c9095c85f5f46795d269538714c2ea4ae238
+    sections:
+      - '## 身份'
+      - '## 核心目标'
+      - '## 输入契约'
+      - '## 硬约束'
+      - '## 流程'
+      - '## 输出模式'
+      - '## 反模式'
+      - '## 失败条件'
+    input_bytes: 182
+    input_sha256: sha256:985633a218050a91eb0d820a186f62ca8834bf63bd9e86a178f44a34572477e1

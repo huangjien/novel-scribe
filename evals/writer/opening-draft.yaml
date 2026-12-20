@@ -1,0 +1,9 @@
+input: |
+  Draft the opening scene for chapter 1 from this approved plan: a quiet harbor
+  town, a missing lighthouse keeper, and an incoming storm. Keep the plan's
+  purpose, conflict, and turn visible in the prose.
+expects:
+  - voice-consistency
+  - plan-fidelity
+provenance: "prompts/writer.md — Input Contract and Critical Constraints: honour the plan and preserve voice"
+recorded: {}

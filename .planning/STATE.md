@@ -225,25 +225,27 @@ pi-novel-scribe/
 
 ---
 
-## Milestone: v0.5 — Upstream authoring stages（设计已锁）
+## Milestone: v0.5 — Upstream authoring stages（已实现）
 
-**Status:** design locked（ADR-0014 accepted；未实现）
+**Status:** complete（ADR-0014 accepted；Q39–Q45）
 **Started:** 2026-12-20
+**Closed:** 2026-12-20
 **Tests (at start):** 390/390 passing (34 files)
+**Tests (at end):** 592/592 passing (58 files)
 **Design doc:** [docs/plans/2026-12-20-upstream-authoring-stages-design.md](../docs/plans/2026-12-20-upstream-authoring-stages-design.md)
 **ADR:** [docs/adr/0014-upstream-authoring-stages.md](../docs/adr/0014-upstream-authoring-stages.md)（Q39–Q45）
 
-### Implementation steps (design §9) — pending
+### Implementation steps (design §9) — complete
 
 - [x] **Step 0 — ADR-0014**：锁 Q39–Q45；`docs/README.md` 索引 +1 行；本文件记录里程碑。
-- [ ] Step 1 — `lookup_wst_prompt` 工具 + `extensions/wiki/prompt.ts`（判别联合、`missing_key` / `db_unavailable`）
-- [ ] Step 2 — `/novel bible` + 命令接线 + `prompts/stages/bible.md`（含 `world-truth.yaml.draft` 门禁）
-- [ ] Step 3 — `/novel outline` + `prompts/stages/outline.md`
-- [ ] Step 4 — `/novel beats` + `prompts/stages/beats.md` + planner 门禁
-- [ ] Step 5 — `/novel choices` + `prompts/stages/choices.md`
-- [ ] Step 6 — P2 孤儿提示词检测 `tests/prompt-registry.test.ts`
-- [ ] Step 7 — 滚动 `story/recap.md`
-- [ ] Step 8 — P3 两层评测（`scripts/prompt-eval.ts` + `evals/`）
-- [ ] Step 9 — P6 新词条进 `CONTEXT.md`
-- [ ] Step 10 — 真实 provider 冒烟（`examples/novel-scribe-demo/`）
-- [ ] Step 11 — 文档同步（README 命令表 / `AGENTS.md` 状态行 / `docs/README.md`）
+- [x] Step 1 — `lookup_wst_prompt` 工具 + `extensions/wiki/prompt.ts`（判别联合、`missing_key` / `db_unavailable`）
+- [x] Step 2 — `/novel bible` + 命令接线 + `prompts/stages/bible.md`（含 `world-truth.yaml.draft` 门禁）
+- [x] Step 3 — `/novel outline` + `prompts/stages/outline.md`
+- [x] Step 4 — `/novel beats` + `prompts/stages/beats.md` + planner 门禁
+- [x] Step 5 — `/novel choices` + `prompts/stages/choices.md`
+- [x] Step 6 — P2 孤儿提示词检测 `tests/prompt-registry.test.ts`
+- [x] Step 7 — 滚动 `story/recap.md`（Writer 追加 ≤200 字/章，上下文读尾部 ≤800 字）
+- [x] Step 8 — P3 两层评测（`scripts/prompt-eval.ts` + `evals/` + `npm run eval` / `eval:judge`）
+- [x] Step 9 — P6 新词条进 `CONTEXT.md`（7 条新词条，23 个 Decision）
+- [x] Step 10 — 真实 provider 冒烟：deepseek 通过 tools 跑通 bible（world/politics/characters）→ outline → beats → choices → writer 一章正文；gate 用脚本编辑器批准；`story/recap.md` 追加成功
+- [x] Step 11 — 文档同步（README 命令表 / `AGENTS.md` 状态行 / `docs/README.md`）

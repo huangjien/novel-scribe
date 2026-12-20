@@ -16,8 +16,11 @@ import { DEFAULT_LANGUAGE, type Language } from "./language.ts"
 
 const PROMPTS_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "prompts")
 
-const AGENT_NAMES = ["director", "planner", "writer", "critic", "continuity"] as const
+export const AGENT_NAMES = ["director", "planner", "writer", "critic", "continuity"] as const
 export type AgentName = (typeof AGENT_NAMES)[number]
+
+export const STAGE_NAMES = ["bible", "outline", "beats", "choices"] as const
+export type StageName = (typeof STAGE_NAMES)[number]
 
 /**
  * Load the prompt body for an agent in the requested language.
@@ -36,6 +39,29 @@ export function loadAgentPrompt(agent: AgentName, lang: Language): string {
 	}
 	throw new Error(
 		`i18n: agent prompt not found: agent=${agent} lang=${lang} (root=${PROMPTS_ROOT})`,
+	)
+}
+
+/**
+ * Load the stage prompt body for an upstream stage in the requested
+ * language. Layout:
+ *   prompts/stages/<stage>.md      # English (canonical fallback)
+ *   prompts/zh/stages/<stage>.md   # Simplified Chinese
+ * Falls back to English if the localized file is missing.
+ */
+export function loadStagePrompt(stage: StageName, lang: Language): string {
+	const primary = join(PROMPTS_ROOT, langDir(lang), "stages", `${stage}.md`)
+	if (existsSync(primary)) {
+		return readFileSync(primary, "utf8")
+	}
+	if (lang !== DEFAULT_LANGUAGE) {
+		const fallback = join(PROMPTS_ROOT, langDir(DEFAULT_LANGUAGE), "stages", `${stage}.md`)
+		if (existsSync(fallback)) {
+			return readFileSync(fallback, "utf8")
+		}
+	}
+	throw new Error(
+		`i18n: stage prompt not found: stage=${stage} lang=${lang} (root=${PROMPTS_ROOT})`,
 	)
 }
 

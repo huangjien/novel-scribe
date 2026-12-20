@@ -1,0 +1,34 @@
+case: routing-write-intent
+agent: director
+prompt_hash: sha256:fffec40578a40bd5c6e025ff9b911cc2d3a416bbc4ee009addf831dc9e827d06
+envelopes:
+  en:
+    path: prompts/director.md
+    bytes: 3571
+    content_sha256: sha256:de54d6e5e99989acf59b3235c331f7133cd9641104718d4277a518758ca56bad
+    sections:
+      - '## Identity'
+      - '## Core Objective'
+      - '## Input Contract'
+      - '## Critical Constraints'
+      - '## Procedure'
+      - '## Output Schema'
+      - '## Anti-patterns'
+      - '## Failure conditions'
+    input_bytes: 151
+    input_sha256: sha256:a06a5852951568fd330a0693898957d5b42191a1bc0d376488059056b185dd88
+  zh:
+    path: prompts/zh/director.md
+    bytes: 3382
+    content_sha256: sha256:15f50fca2735cf8868a3c936e7b1c3f4ebcf6b41162340f3494bf48dce2fa1e1
+    sections:
+      - '## 身份'
+      - '## 核心目标'
+      - '## 输入契约'
+      - '## 硬约束'
+      - '## 流程'
+      - '## 输出模式'
+      - '## 反模式'
+      - '## 失败条件'
+    input_bytes: 151
+    input_sha256: sha256:a06a5852951568fd330a0693898957d5b42191a1bc0d376488059056b185dd88

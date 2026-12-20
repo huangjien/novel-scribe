@@ -11,7 +11,7 @@
 
 | 里程碑 | 状态 | 设计文档 | 摘要 |
 | --- | --- | --- | --- |
-| v0.5（待定名） | 设计待评审 | [2026-12-20-upstream-authoring-stages-design.md](./2026-12-20-upstream-authoring-stages-design.md) | 上游创作阶段：`/novel bible`（世界观·政治·人物）、`/novel outline`、`/novel beats`、`/novel choices`，加上 `lookup_wst_prompt` 工具；同时吸收 ai-video-factory 的六条工程约定（孤儿提示词检测、两层评测、门禁即文件、mock provider、域语言条目格式、计划目录）。 |
+| v0.5 — Upstream authoring stages | 已实现 | [2026-12-20-upstream-authoring-stages-design.md](./2026-12-20-upstream-authoring-stages-design.md) | 上游创作阶段：`/novel bible`（世界观·政治·人物）、`/novel outline`、`/novel beats`、`/novel choices`，加上 `lookup_wst_prompt` 工具与滚动 recap；同时吸收 ai-video-factory 的六条工程约定（孤儿提示词检测、两层评测、门禁即文件、mock provider、域语言条目格式、计划目录）。 |
 
 ## 约定
 
