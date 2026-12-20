@@ -1,12 +1,10 @@
-/**
- * `/novel bible` command handler. Per design §4.1 / ADR-0014.
- */
-
 import type { ExtensionCommandContext } from "@earendil-works/pi-coding-agent"
 import type { EditorInjection } from "../editor/open.ts"
 import type { Language } from "../i18n/index.ts"
 import { type BibleRunResult, type BibleStageName, runNovelBible } from "../stages/bible.ts"
 import {
+	artifactsToStepArtifacts,
+	makeStepResult,
 	readLangFlag,
 	reportArtifacts,
 	reportRollback,
@@ -44,6 +42,29 @@ export async function handleNovelBible(
 		{ language: options.language },
 		(lang) => runNovelBible(ctx, { stages: options.stages, language: lang, injection }),
 		(result, lang) => notifyRunResult(ctx, result, lang),
+		{
+			step: "bible",
+			build: (result, _lang, repoPath) => {
+				const artifacts = [
+					...result.stages.flatMap((outcome) => outcome.artifacts),
+					...(result.worldTruth ? [result.worldTruth] : []),
+				]
+				const rolledBack = result.stages.filter((outcome) => outcome.status === "rolled-back")
+				return makeStepResult({
+					step: "bible",
+					repoPath,
+					status: rolledBack.length > 0 ? "waiting_for_author" : "ok",
+					summary: `Bible completed: ${result.stages.length} stage(s)`,
+					artifacts: artifactsToStepArtifacts(artifacts),
+					sections: result.stages.map((outcome) => ({
+						heading: `bible: ${outcome.stage}`,
+						body: `${outcome.status}\n${outcome.artifacts.map((item) => `${item.outcome}: ${item.artifact}`).join("\n")}`,
+					})),
+					warnings: rolledBack.map((outcome) => `${outcome.stage} rolled back`),
+					nextActions: ["novel outline", "novel status rebuild"],
+				})
+			},
+		},
 	)
 }
 

@@ -1,9 +1,3 @@
-/**
- * Tests for the `wiki_search` pi-tool wrapper (extensions/tools/wiki-search.ts).
- * No SQLite — we mock `searchWiki` to assert the tool body formats picks
- * + candidates correctly.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { registerWikiSearchTool } from "../extensions/tools/wiki-search.ts"
 import { _resetWikiDbCache } from "../extensions/wiki/db.ts"

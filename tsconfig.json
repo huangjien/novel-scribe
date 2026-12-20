@@ -3,7 +3,7 @@
 		"target": "ES2022",
 		"module": "NodeNext",
 		"moduleResolution": "NodeNext",
-		"lib": ["ES2022"],
+		"lib": ["ES2024"],
 
 		"strict": true,
 		"noUncheckedIndexedAccess": true,
@@ -21,6 +21,6 @@
 
 		"isolatedModules": true
 	},
-	"include": ["extensions/**/*", "tests/**/*"],
+	"include": ["extensions/**/*", "packages/**/*", "tests/**/*"],
 	"exclude": ["node_modules", "dist", ".pi", "examples"]
 }

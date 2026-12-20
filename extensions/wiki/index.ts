@@ -1,5 +1,3 @@
-/** LLM Wiki — public entry point (ADR-0006 §1). */
-
 import type { Model } from "@earendil-works/pi-ai"
 import type { ExtensionContext, ModelRegistry } from "@earendil-works/pi-coding-agent"
 import { openWikiDb, resolveWikiDbPath } from "./db.ts"

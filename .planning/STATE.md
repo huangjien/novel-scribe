@@ -231,7 +231,7 @@ pi-novel-scribe/
 **Started:** 2026-12-20
 **Closed:** 2026-12-20
 **Tests (at start):** 390/390 passing (34 files)
-**Tests (at end):** 623/623 passing (58 files)
+**Tests (at end):** 622/622 passing (58 files)
 **Design doc:** [docs/plans/2026-12-20-upstream-authoring-stages-design.md](../docs/plans/2026-12-20-upstream-authoring-stages-design.md)
 **ADR:** [docs/adr/0014-upstream-authoring-stages.md](../docs/adr/0014-upstream-authoring-stages.md)（Q39–Q45）
 
@@ -254,4 +254,34 @@ pi-novel-scribe/
 
 - [x] Continuity `arc.yaml` stage validation — Planner packet carries `characterArcs`; plans may record `character_states`; `findArcStageDivergences` compares active chapter plans against current `arc.yaml.stage` (skips approved/canonized), surfaced through `delegate_to_continuity` investigate mode.
 - [x] Performance (ADR-0015 Q46–Q47) — local-first wiki ranking (LLM rerank opt-in via `rerank: true`), parsed embedding cache + cached FTS statements, real-snapshot column maps fixed (`writing_patterns.description` / `language`, `prompts.prompt_key`), single-pass `findDivergences`, mtime/size-validated chapter + arc caches. Measured: local `searchWiki` ~2.4 ms warm vs 77 ms cold, `findDivergences` 50 chars × 500 chapters ~64 ms → 1.5 ms, arc check 500 chapters ~12 ms → 1.2 ms warm.
-- [x] Dead-code removal + consolidation — shared stage/command/tool/agent/corpus/wiki helpers; removed unused exports; compressed every subsystem. Source (extensions + scripts TS): 11,111 → ~7,700 lines (−31%); behavior unchanged, 623/623 tests green.
+- [x] Dead-code removal + consolidation — shared stage/command/tool/agent/corpus/wiki helpers; removed unused exports; compressed every subsystem. Source (extensions + scripts TS): 11,111 → ~7,700 lines (−31%); behavior unchanged, 622/622 tests green.
+
+---
+
+## Milestone: v0.8.0 — pstack 式产品迁移（实施中）
+
+**Status:** in progress（`package.json` / `package-lock.json` 版本已置为 `0.8.0`；ADR-0016 accepted）
+**Started:** 2026-12-20
+**Design doc:** [docs/plans/2026-12-20-pstack-product-migration-design.md](../docs/plans/2026-12-20-pstack-product-migration-design.md)
+**ADR:** [docs/adr/0016-pstack-product-migration.md](../docs/adr/0016-pstack-product-migration.md)（Q48–Q54）
+**Baseline:** 622/622 passing (58 files)
+**Current:** 645/645 passing (65 files)
+
+### 目标范围
+
+- 迁往 `packages/core` + `novel` CLI + 薄 adapter（pi / skills）；pi 插件保留为 adapter。
+- 每个 novel repo 增加 `state/project-status.yaml`（项目 / 卷 / 章节状态）。
+- 增加 `producer` / `qc` 模型角色隔离、质量报告与门禁。
+- 每步输出 JSON `StepResult` + HTML（模板 `templates/steps/`），交互式弹出浏览器。
+- `novel status --serve` 简易实时状态页（Node 内置 http + 原生 HTML/JS 轮询），无前端框架。
+
+### 阶段
+
+- [x] 0 — 设计评审 + ADR-0016（Q48–Q54）
+- [~] 1 — core 抽离 + adapter 接口（已迁入 workflow/editor/novel/schemas+canon+context+continuity、orchestrator/route、stages corpus/artifacts/template-refs、wiki db/fts/vector/cache/prompt/schema、i18n 全部纯模块、state/path-resolver；`packages/core/adapters.ts` 已定义 Model/Editor/Browser/RuntimeEnv；剩余 pi 耦合的 `requires-state`、stage runner/agents/commands 待 adapter 化）
+- [~] 2 — 项目/卷/章节状态文件 v1（core + CLI `novel status rebuild/--json/--html/serve` 已落地；pi stage 命令与 `/novel write` 已自动刷新 status；agent 直写章节状态待接）
+- [~] 3 — 生产/质控模型隔离与评分门禁（core `quality.ts`/`quality-runner.ts`、`config/models.yaml` 已落地；pi/CLI provider 接线与 `approved` 前门禁接入待做）
+- [~] 4 — 步骤 HTML 模板与弹出（`templates/steps/*`、`StepResult` renderer、`writeStepOutput`、`openInBrowser` 已落地；bible/outline/beats/choices 命令已输出 HTML；planner/writer/critic 等工具端待接）
+- [x] 5 — 实时状态页（`novel status --serve` + 原生 HTML/JS 轮询 + `--html` 静态快照）
+- [ ] 6 — pstack adapter + `novel` CLI 收口
+- [ ] 7 — 文档同步与发布

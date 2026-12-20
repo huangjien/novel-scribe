@@ -1,5 +1,3 @@
-/** LLM Wiki — `wiki_search` tool wrapper (ADR-0006 §2). */
-
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
 import { Type } from "typebox"
 import { DEFAULT_LANGUAGE, type Language, resolveLanguage, toolStrings } from "../i18n/index.ts"

@@ -1,5 +1,3 @@
-/** Story-bible stage runner (`/novel bible`). Per design §4.0–§4.1 / ADR-0014. */
-
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent"

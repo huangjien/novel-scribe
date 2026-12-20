@@ -1,7 +1,8 @@
 # pi-novel-scribe
 
 > **Pi extension for autonomous long-form novel writing.**
-> Status: **v0.1 through v0.5 milestones complete** (15 implementation phases + v0.5 upstream authoring stages, **623/623 tests passing**). v0.5 ships `/novel bible`, `/novel outline`, `/novel beats`, `/novel choices`, `lookup_wst_prompt`, rolling recap, and two-layer prompt evals ([ADR-0014](docs/adr/0014-upstream-authoring-stages.md)).
+> Status: **v0.1 through v0.5 milestones complete** (15 implementation phases + v0.5 upstream authoring stages, **645/645 tests passing**). v0.5 ships `/novel bible`, `/novel outline`, `/novel beats`, `/novel choices`, `lookup_wst_prompt`, rolling recap, and two-layer prompt evals ([ADR-0014](docs/adr/0014-upstream-authoring-stages.md)).
+> **v0.8.0:** pstack-style product migration in progress ([design](docs/plans/2026-12-20-pstack-product-migration-design.md) · [ADR-0016](docs/adr/0016-pstack-product-migration.md)).
 
 A TypeScript [pi](https://pi.dev/) extension that orchestrates five agents
 (Director, Planner, Writer, Critic, Continuity) for novel writing. The
@@ -81,7 +82,7 @@ prompts/
   stages/<stage>.md + zh/stages/ four upstream stage prompts (bible, outline, beats, choices)
 scripts/prompt-eval.ts           structural + judge prompt eval runner
 evals/                           cases, envelope snapshots, report.yaml
-tests/                           58 vitest spec files (623 tests)
+tests/                           65 vitest spec files (645 tests)
 ```
 
 ## Design docs
@@ -91,10 +92,11 @@ tests/                           58 vitest spec files (623 tests)
 | [CONTEXT.md](CONTEXT.md)                                           | Canonical glossary of 23 locked architectural terms                                                                                                              |
 | [.planning/STATE.md](.planning/STATE.md)                           | Milestone + phase tracker (v0.1–v0.5 complete)                                                                                                                   |
 | [docs/plans/2026-12-20-upstream-authoring-stages-design.md](docs/plans/2026-12-20-upstream-authoring-stages-design.md) | v0.5 upstream stages + six conventions design (已实现)                                                                                                             |
+| [docs/plans/2026-12-20-pstack-product-migration-design.md](docs/plans/2026-12-20-pstack-product-migration-design.md) | v0.8.0 pstack-style product migration design (实施中)                                                                                                              |
 | [pi-novel-architecture-review.md](pi-novel-architecture-review.md) | Original spec (v0.4 with Update Log)                                                                                                                             |
 | [AGENTS.md](AGENTS.md)                                             | Project guide for agent tools (conventions, rules)                                                                                                               |
 | [docs/README.md](docs/README.md)                                   | Project-wide doc index                                                                                                                                           |
-| [docs/adr/](docs/adr/)                                             | Architecture Decision Records (15 accepted; ADR-0008 amends ADR-0006 §6; ADR-0009 + 0010 cover v0.2; ADR-0012 covers v0.3 Q28–Q32; ADR-0013 covers v0.4 Q33–Q38; ADR-0014 covers v0.5 Q39–Q45; ADR-0015 covers Q46–Q47) |
+| [docs/adr/](docs/adr/)                                             | Architecture Decision Records (16 accepted; ADR-0008 amends ADR-0006 §6; ADR-0009 + 0010 cover v0.2; ADR-0012 covers v0.3 Q28–Q32; ADR-0013 covers v0.4 Q33–Q38; ADR-0014 covers v0.5 Q39–Q45; ADR-0015 covers Q46–Q47; ADR-0016 covers v0.8.0 Q48–Q54) |
 | [docs/phase-7/README.md](docs/phase-7/README.md)                   | tmux UI stance + opt-in layout                                                                                                                                   |
 
 ## License

@@ -1,5 +1,3 @@
-/** Wiki-first context injection (ADR-0008 Q21, Q22, Q23). */
-
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent"
 import type { Language } from "../i18n/index.ts"
 import { errorMessage } from "../i18n/index.ts"

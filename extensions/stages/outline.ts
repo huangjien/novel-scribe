@@ -1,5 +1,3 @@
-/** Outline stage runner (`/novel outline`). Per design §4.2 / ADR-0014. */
-
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent"

@@ -1,7 +1,3 @@
-/**
- * Choices pi tool wrapper (`delegate_to_choices`). Per design §4.4 / ADR-0014.
- */
-
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
 import { Type } from "typebox"
 import { type Language, resolveLanguage } from "../i18n/index.ts"

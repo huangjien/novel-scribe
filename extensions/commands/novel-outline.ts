@@ -1,12 +1,10 @@
-/**
- * `/novel outline` command handler. Per design §4.2 / ADR-0014.
- */
-
 import type { ExtensionCommandContext } from "@earendil-works/pi-coding-agent"
 import type { EditorInjection } from "../editor/open.ts"
 import type { Language } from "../i18n/index.ts"
 import { type OutlineRunResult, runNovelOutline } from "../stages/outline.ts"
 import {
+	artifactsToStepArtifacts,
+	makeStepResult,
 	readLangFlag,
 	readOptionValue,
 	reportArtifacts,
@@ -65,6 +63,29 @@ export async function handleNovelOutline(
 				injection,
 			}),
 		(result, lang) => notifyRunResult(ctx, result, lang),
+		{
+			step: "outline",
+			build: (result, _lang, repoPath) =>
+				makeStepResult({
+					step: "outline",
+					repoPath,
+					status: result.status === "approved" ? "ok" : "waiting_for_author",
+					summary: result.structure
+						? `Outline ${result.status}: ${result.structure.title}`
+						: `Outline ${result.status}`,
+					artifacts: artifactsToStepArtifacts(result.artifacts),
+					sections: [
+						{
+							heading: "Structure",
+							body: result.structure
+								? `${result.structure.id} — ${result.structure.title} (${result.structure.language})`
+								: "(none)",
+						},
+					],
+					warnings: result.warnings,
+					nextActions: ["novel beats", "novel status rebuild"],
+				}),
+		},
 	)
 }
 

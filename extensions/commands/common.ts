@@ -1,8 +1,8 @@
-/**
- * Shared command plumbing for `/novel bible|outline|beats|choices`.
- */
-
+import { basename } from "node:path"
 import type { ExtensionCommandContext } from "@earendil-works/pi-coding-agent"
+import { openInBrowser } from "../../packages/core/browser.ts"
+import { type StepArtifact, type StepResult, writeStepOutput } from "../../packages/core/render.ts"
+import { rebuildProjectStatus } from "../../packages/core/status.ts"
 import { type Language, resolveLanguage } from "../i18n/index.ts"
 import type { StageArtifactResult } from "../stages/artifacts.ts"
 import { resolveNovelRepo } from "../state/path-resolver.ts"
@@ -75,11 +75,17 @@ export function splitList(value: string): string[] {
 		.filter((item) => item.length > 0)
 }
 
+export interface StageStepEmitter<T> {
+	readonly step: string
+	readonly build: (result: T, lang: Language, repoPath: string) => StepResult
+}
+
 export async function runStageCommand<T>(
 	ctx: ExtensionCommandContext,
 	options: { language?: Language },
 	run: (lang: Language) => Promise<T>,
 	report: (result: T, lang: Language) => void,
+	emit?: StageStepEmitter<T>,
 ): Promise<void> {
 	const lang = resolveLanguage(ctx, { flag: options.language, cwd: ctx.cwd })
 	const repo = resolveNovelRepo(ctx.cwd)
@@ -90,9 +96,72 @@ export async function runStageCommand<T>(
 		"info",
 	)
 	try {
-		report(await run(lang), lang)
+		const result = await run(lang)
+		report(result, lang)
+		rebuildProjectStatus(repo.path)
+		if (emit) await emitStageHtml(ctx, repo.path, lang, result, emit)
 	} catch (err) {
 		ctx.ui.notify((err as Error).message, "error")
+	}
+}
+
+async function emitStageHtml<T>(
+	ctx: ExtensionCommandContext,
+	repoPath: string,
+	lang: Language,
+	result: T,
+	emit: StageStepEmitter<T>,
+): Promise<void> {
+	try {
+		const output = await writeStepOutput(repoPath, emit.build(result, lang, repoPath), {
+			openBrowser: openInBrowser,
+		})
+		ctx.ui.notify(`HTML: ${output.html_path}`, "info")
+	} catch (err) {
+		ctx.ui.notify(
+			(lang === "zh" ? "HTML 输出失败：" : "HTML output failed: ") +
+				(err instanceof Error ? err.message : String(err)),
+			"warning",
+		)
+	}
+}
+
+export function artifactsToStepArtifacts(
+	artifacts: readonly StageArtifactResult[],
+): readonly StepArtifact[] {
+	return artifacts.map((artifact) => ({
+		path: artifact.artifact,
+		kind: artifact.artifact.endsWith(".yaml")
+			? "yaml"
+			: artifact.artifact.endsWith(".md")
+				? "markdown"
+				: "text",
+	}))
+}
+
+export function makeStepResult(input: {
+	readonly step: string
+	readonly repoPath: string
+	readonly status: "ok" | "failed" | "waiting_for_author"
+	readonly summary: string
+	readonly artifacts: readonly StepArtifact[]
+	readonly sections: readonly { readonly heading: string; readonly body: string }[]
+	readonly warnings?: readonly string[]
+	readonly nextActions?: readonly string[]
+}): StepResult {
+	return {
+		schema_version: 1,
+		run_id: `run-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+		step: input.step,
+		project: basename(input.repoPath),
+		status: input.status,
+		summary: input.summary,
+		inputs: {},
+		artifacts: input.artifacts,
+		sections: input.sections,
+		warnings: input.warnings ?? [],
+		next_actions: input.nextActions ?? [],
+		generated_at: new Date().toISOString(),
 	}
 }
 

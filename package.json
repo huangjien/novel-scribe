@@ -1,12 +1,15 @@
 {
 	"name": "pi-novel-scribe",
-	"version": "0.4.0",
+	"version": "0.8.0",
 	"description": "Pi extension for long-form novel writing. Five agents (Director, Planner, Writer, Critic, Continuity) + workflow engine + LLM wiki + en/zh i18n.",
 	"type": "module",
 	"keywords": [
 		"pi-package"
 	],
 	"license": "MIT",
+	"bin": {
+		"novel": "./bin/novel"
+	},
 	"engines": {
 		"node": ">=22.0.0"
 	},
@@ -20,7 +23,8 @@
 		"test:coverage": "vitest run --coverage",
 		"watch": "vitest",
 		"eval": "node --experimental-strip-types scripts/prompt-eval.ts",
-		"eval:judge": "node --experimental-strip-types scripts/prompt-eval.ts --judge"
+		"eval:judge": "node --experimental-strip-types scripts/prompt-eval.ts --judge",
+		"novel": "node --experimental-strip-types packages/cli/novel.ts"
 	},
 	"peerDependencies": {
 		"@earendil-works/pi-ai": "*",

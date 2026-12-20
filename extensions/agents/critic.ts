@@ -1,4 +1,3 @@
-/** Critic agent — single LLM call producing a segmented `review:` frontmatter block. */
 import { readFileSync, writeFileSync } from "node:fs"
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
 import * as yaml from "js-yaml"

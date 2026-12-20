@@ -230,34 +230,4 @@ describe("registerStatusWidget", () => {
 			rmSync(repo, { recursive: true, force: true })
 		}
 	})
-
-	it("falls back to notify when setWidget throws (headless -p mode)", async () => {
-		const repo = makeNovelRepo()
-		try {
-			const captured: { handler?: (event: unknown, ctx: unknown) => Promise<void> } = {}
-			const pi = {
-				on: (event: string, h: (event: unknown, ctx: unknown) => Promise<void>) => {
-					if (event === "session_start") captured.handler = h
-				},
-			}
-			registerStatusWidget(pi as unknown as Parameters<typeof registerStatusWidget>[0])
-
-			const notifyCalls: unknown[][] = []
-			const ctx = makeFakeCtx({
-				cwd: repo,
-				ui: {
-					setWidget: () => {
-						throw new Error("no UI in -p mode")
-					},
-					notify: (...args: unknown[]) => notifyCalls.push(args),
-				},
-			})
-
-			await captured.handler?.("session_start", ctx)
-			expect(notifyCalls).toHaveLength(1)
-			expect(String(notifyCalls[0]?.[0])).toContain("widget skipped")
-		} finally {
-			rmSync(repo, { recursive: true, force: true })
-		}
-	})
 })

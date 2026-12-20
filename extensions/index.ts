@@ -1,7 +1,3 @@
-/**
- * pi-novel-scribe extension entry point: tools, `/novel` commands, widget.
- */
-
 import { resolve } from "node:path"
 import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent"
 import { Type } from "typebox"
@@ -50,14 +46,7 @@ export default function (pi: ExtensionAPI): void {
 				return
 			}
 			if (await runExplicitNovelSubcommand(subcommand, trimmed, langFlag, ctx)) return
-			try {
-				pi.sendUserMessage(
-					`The user invoked: /novel ${trimmed}\nUse the run_director tool with input="${trimmed}" to route this to the right workflow. Then invoke the matched agent's delegate_to_<primary> tool as needed.`,
-				)
-				return
-			} catch {
-				// Fall back to deterministic route announcement when the LLM tool loop is unavailable.
-			}
+			if (trySendDirectorPrompt(pi, trimmed)) return
 			let table: RouteTable
 			try {
 				table = loadRouteTable(resolve(ctx.cwd, ROUTE_PATH))
@@ -242,6 +231,17 @@ async function runExplicitNovelSubcommand(
 		}
 		default:
 			return false
+	}
+}
+
+function trySendDirectorPrompt(pi: ExtensionAPI, trimmed: string): boolean {
+	try {
+		pi.sendUserMessage(
+			`The user invoked: /novel ${trimmed}\nUse the run_director tool with input="${trimmed}" to route this to the right workflow. Then invoke the matched agent's delegate_to_<primary> tool as needed.`,
+		)
+		return true
+	} catch {
+		return false
 	}
 }
 

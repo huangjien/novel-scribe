@@ -8,10 +8,13 @@ import { defineConfig } from "vitest/config"
 
 export default defineConfig({
 	test: {
+		env: {
+			NOVEL_NO_OPEN: "1",
+		},
 		coverage: {
 			provider: "v8",
 			reporter: ["text", "html"],
-			include: ["extensions/**/*.ts"],
+			include: ["extensions/**/*.ts", "packages/**/*.ts"],
 			exclude: [
 				"**/*.test.ts",
 				"**/*.d.ts",

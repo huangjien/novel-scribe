@@ -1,9 +1,3 @@
-/**
- * Tests for ADR-0008 wiki-first context: query derivation, the Q22
- * template_refs validator/gate, packet injection with the session
- * cache + budget, and the degradation rule (never block writing).
- */
-
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -241,7 +235,6 @@ describe("injectWikiReferences (Q21 + Q23)", () => {
 	it("never throws when searchWiki fails (e.g. no model bound for explicit rerank)", async () => {
 		const cwd = join(tmpDir, "repo-e")
 		writeWikiSettings(cwd, dbPath)
-		// model undefined + rerank requested → searchWiki throws inside → degraded
 		const injection = await injectWikiReferences(makeCtx(cwd), "confrontation", {
 			tables: ["scene_templates"],
 			topN: 1,

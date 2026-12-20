@@ -1,7 +1,3 @@
-/**
- * Beats pi tool wrapper (`delegate_to_beats`). Per design §4.3 / ADR-0014.
- */
-
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
 import { Type } from "typebox"
 import { type Language, resolveLanguage } from "../i18n/index.ts"

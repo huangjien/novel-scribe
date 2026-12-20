@@ -1,7 +1,3 @@
-/**
- * Story-bible pi tool wrapper (`delegate_to_bible`). Per ADR-0014 §1.
- */
-
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
 import { Type } from "typebox"
 import { type Language, resolveLanguage } from "../i18n/index.ts"

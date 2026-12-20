@@ -1,8 +1,7 @@
-/** Language resolution chain (ADR-0007 §3): flag → frontmatter → settings → body → en. */
-
 import { existsSync, readFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent"
+import { type ChapterFrontmatter, parseFrontmatter } from "../workflow/status.ts"
 import { detectFromBody } from "./detect.ts"
 import { DEFAULT_LANGUAGE, isLanguage, type Language } from "./language.ts"
 
@@ -35,35 +34,12 @@ function readLanguageFile(path: string): Language | null {
 	} catch {}
 	return null
 }
-/** Minimal chapter-frontmatter parser — pure; no LLM, no DB. */
-export interface ChapterFrontmatterLite {
-	readonly language?: unknown
-	readonly [key: string]: unknown
-}
-const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n)?([\s\S]*)$/
-
 export function readChapterFrontmatterLite(path: string): {
-	frontmatter: ChapterFrontmatterLite
+	frontmatter: ChapterFrontmatter
 	body: string
 } {
 	try {
-		const raw = readFileSync(path, "utf8")
-		const m = FRONTMATTER_RE.exec(raw)
-		if (!m) return { frontmatter: {}, body: raw }
-		const [, yamlPart = "", body = ""] = m
-		// Quote-stripping parser for frontmatter lines — avoids pulling js-yaml in.
-		const frontmatter: Record<string, unknown> = {}
-		for (const line of yamlPart.split(/\r?\n/)) {
-			const colonAt = line.indexOf(":")
-			if (colonAt === -1) continue
-			const key = line.slice(0, colonAt).trim()
-			if (!key) continue
-			frontmatter[key] = line
-				.slice(colonAt + 1)
-				.trim()
-				.replace(/^["']|["']$/g, "")
-		}
-		return { frontmatter, body }
+		return parseFrontmatter(readFileSync(path, "utf8"))
 	} catch {
 		return { frontmatter: {}, body: "" }
 	}

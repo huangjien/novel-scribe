@@ -1,7 +1,3 @@
-/**
- * Per-route `requires_state` enforcement (ADR-0004 / route.yaml).
- */
-
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import * as yaml from "js-yaml"

@@ -1,4 +1,3 @@
-/** Continuity agent: read-only inspect/investigate per ADR-0005, plus belief refresh. */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
 import { Type } from "typebox"
 import { type Language, resolveLanguage } from "../i18n/index.ts"

@@ -1,5 +1,3 @@
-/** LLM Wiki — LLM rerank (ADR-0006 §4 step 2). */
-
 import type { Model } from "@earendil-works/pi-ai"
 import type { ModelRegistry } from "@earendil-works/pi-coding-agent"
 import type { RerankLLMResponse, WikiCandidate, WikiPick } from "./schema.ts"

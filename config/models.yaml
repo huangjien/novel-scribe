@@ -1,0 +1,11 @@
+schema_version: 1
+roles:
+  producer:
+    provider: deepseek
+    model: deepseek-chat
+  qc:
+    provider: openai
+    model: gpt-4.1-mini
+  judge:
+    provider: mock-alt
+    model: mock-alt

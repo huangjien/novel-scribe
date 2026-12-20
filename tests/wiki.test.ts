@@ -1,8 +1,3 @@
-/**
- * Tests for extensions/wiki/ — pure unit tests using an in-memory
- * SQLite DB with the same FTS5 schema as the wst snapshot.
- */
-
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -271,7 +266,6 @@ describe("extensions/wiki/db", () => {
 
 	it("readWikiDbPathSetting returns null when no settings file exists", () => {
 		const path = resolveWikiDbPath(tmpDir)
-		// Falls back to the default snapshot path even when no settings file
 		expect(path).toMatch(/snapshots\/scribe-/)
 	})
 
@@ -303,19 +297,15 @@ describe("extensions/wiki/db", () => {
 	})
 
 	it("readWikiDbPathSetting skips malformed settings files and stops at the filesystem root", () => {
-		// Invalid JSON → parse error → keep walking, return null.
 		mkdirSync(join(tmpDir, ".pi"), { recursive: true })
 		writeFileSync(join(tmpDir, ".pi", "settings.json"), "{ not json", "utf8")
 		expect(readWikiDbPathSetting(tmpDir)).toBeNull()
-		// JSON that is not an object → skipped.
 		writeFileSync(join(tmpDir, ".pi", "settings.json"), JSON.stringify("just-a-string"), "utf8")
 		expect(readWikiDbPathSetting(tmpDir)).toBeNull()
-		// wikiDbPath of the wrong type or empty → skipped.
 		writeFileSync(join(tmpDir, ".pi", "settings.json"), JSON.stringify({ wikiDbPath: 42 }), "utf8")
 		expect(readWikiDbPathSetting(tmpDir)).toBeNull()
 		writeFileSync(join(tmpDir, ".pi", "settings.json"), JSON.stringify({ wikiDbPath: "" }), "utf8")
 		expect(readWikiDbPathSetting(tmpDir)).toBeNull()
-		// The upward walk stops at the filesystem root within the 5-level cap.
 		expect(readWikiDbPathSetting("/")).toBeNull()
 	})
 })
@@ -336,7 +326,6 @@ describe("extensions/wiki/fts", () => {
 		expect(rows.length).toBeGreaterThan(0)
 		expect(rows[0]?.table).toBe("story_lines")
 		expect(rows[0]?.id).toMatch(/^sl-/)
-		// BM25 ordered ascending (lower is better)
 		for (let i = 1; i < rows.length; i++) {
 			expect((rows[i - 1]?.bm25 ?? 0) <= (rows[i]?.bm25 ?? 0)).toBe(true)
 		}
@@ -351,9 +340,7 @@ describe("extensions/wiki/fts", () => {
 	it("ftsSearchAll interleaves candidates across tables by BM25", () => {
 		const db = openWikiDb(dbPath)
 		const rows = ftsSearchAll(db, "narrative", ["story_lines", "character_templates"], 5)
-		// story_lines rows match the word "narrative"
 		expect(rows.some((r) => r.table === "story_lines")).toBe(true)
-		// Sorted ascending by BM25
 		for (let i = 1; i < rows.length; i++) {
 			expect((rows[i - 1]?.bm25 ?? 0) <= (rows[i]?.bm25 ?? 0)).toBe(true)
 		}
@@ -520,9 +507,6 @@ describe("extensions/wiki/index — searchWiki end-to-end", () => {
 	})
 
 	it("merges vector-only candidates behind FTS matches with dedup", async () => {
-		// Two extra rows with precomputed embeddings: one matches "harbor" in
-		// both FTS and vector space (dedup keeps the FTS entry), one matches
-		// only via its embedding (the merge loop pushes it).
 		const seed = new DatabaseSync(dbPath)
 		const insert = seed.prepare(
 			`INSERT INTO story_lines (id, title, description, content, language, embedding, created_at)
@@ -552,11 +536,8 @@ describe("extensions/wiki/index — searchWiki end-to-end", () => {
 		const ctx = makeCtx(cwd)
 		const result = await searchWiki(ctx, "harbor", { rerank: false })
 		const ids = result.candidates.map((c) => c.id)
-		// FTS ordering is canonical: the FTS hit comes first.
 		expect(result.candidates[0]?.id).toBe("sl-both")
-		// Deduped: the FTS entry is kept, the vector duplicate is skipped.
 		expect(ids.filter((id) => id === "sl-both")).toHaveLength(1)
-		// Vector-only candidate is merged in.
 		expect(ids).toContain("sl-vec-only")
 	})
 
@@ -678,7 +659,7 @@ describe("extensions/wiki/index — searchWiki end-to-end", () => {
 
 		const result = await searchWiki(ctx, "narrative", {
 			tables: ["story_lines"],
-			topN: 50, // > total candidates
+			topN: 50,
 			rerank: true,
 		})
 

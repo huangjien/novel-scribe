@@ -1,12 +1,10 @@
-/**
- * `/novel beats` command handler. Per design §4.3 / ADR-0014.
- */
-
 import type { ExtensionCommandContext } from "@earendil-works/pi-coding-agent"
 import type { EditorInjection } from "../editor/open.ts"
 import type { Language } from "../i18n/index.ts"
 import { type BeatsRunResult, runNovelBeats } from "../stages/beats.ts"
 import {
+	artifactsToStepArtifacts,
+	makeStepResult,
 	readLangFlag,
 	reportArtifacts,
 	reportRollback,
@@ -69,6 +67,19 @@ export async function handleNovelBeats(
 				injection,
 			}),
 		(result, lang) => notifyRunResult(ctx, result, lang),
+		{
+			step: "beats",
+			build: (result, _lang, repoPath) =>
+				makeStepResult({
+					step: "beats",
+					repoPath,
+					status: result.status === "approved" ? "ok" : "waiting_for_author",
+					summary: `Beats ${result.status}: ${result.artifacts.length} artifact(s)`,
+					artifacts: artifactsToStepArtifacts(result.artifacts),
+					sections: [],
+					nextActions: ["novel plan", "novel status rebuild"],
+				}),
+		},
 	)
 }
 

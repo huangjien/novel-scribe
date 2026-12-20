@@ -1,5 +1,3 @@
-/** Director orchestrator (ADR-0004). Loads route.yaml at call time. */
-
 import { isAbsolute, resolve } from "node:path"
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
 import { Type } from "typebox"

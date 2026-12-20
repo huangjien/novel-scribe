@@ -1,13 +1,11 @@
-/**
- * `/novel choices` command handler. Per design §4.4 / ADR-0014.
- */
-
 import type { ExtensionCommandContext } from "@earendil-works/pi-coding-agent"
 import type { EditorInjection } from "../editor/open.ts"
 import type { Language } from "../i18n/index.ts"
 import { type ChoicesRunResult, runNovelChoices } from "../stages/choices.ts"
 import type { ChoiceStage } from "../stages/choices-corpus.ts"
 import {
+	artifactsToStepArtifacts,
+	makeStepResult,
 	readLangFlag,
 	readOptionValue,
 	reportArtifacts,
@@ -92,6 +90,20 @@ export async function handleNovelChoices(
 				injection,
 			}),
 		(result, lang) => notifyRunResult(ctx, result, lang),
+		{
+			step: "choices",
+			build: (result, _lang, repoPath) =>
+				makeStepResult({
+					step: "choices",
+					repoPath,
+					status: result.status === "approved" ? "ok" : "waiting_for_author",
+					summary: `Choices ${result.status}: ${result.artifacts.length} artifact(s)`,
+					artifacts: artifactsToStepArtifacts(result.artifacts),
+					sections: [],
+					warnings: result.warnings,
+					nextActions: ["novel outline", "novel status rebuild"],
+				}),
+		},
 	)
 }
 

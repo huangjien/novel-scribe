@@ -1,8 +1,7 @@
-/** `/novel write` handler (ADR-0003): open next chapter; mark drafted on save. */
-
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { ExtensionCommandContext } from "@earendil-works/pi-coding-agent"
+import { rebuildProjectStatus } from "../../packages/core/status.ts"
 import { type EditorInjection, openInEditor } from "../editor/open.ts"
 import { DEFAULT_LANGUAGE, helpText, type Language, resolveLanguage } from "../i18n/index.ts"
 import { resolveNovelRepo } from "../state/path-resolver.ts"
@@ -91,6 +90,7 @@ export async function handleNovelWrite(
 		return
 	}
 	applyStatus(next.chapterPath, "drafted")
+	rebuildProjectStatus(novelRepo.path)
 	ctx.ui.notify(
 		pick(
 			`已保存。第 ${next.chapterNumber} 章状态标记为 drafted（耗时 ${result.durationMs}ms）。`,

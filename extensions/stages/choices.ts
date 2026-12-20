@@ -1,5 +1,3 @@
-/** Choices stage runner (`/novel choices`). Per design §4.4 / ADR-0014. */
-
 import { join } from "node:path"
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent"
 import * as yaml from "js-yaml"

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>novel status</title>
+  <style>
+    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; background: #f6f7f9; color: #20242a; }
+    main { max-width: 1080px; margin: 24px auto; padding: 0 16px; }
+    .card { background: #fff; border: 1px solid #dfe3e8; border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+    h1 { margin: 0 0 8px; font-size: 22px; }
+    h2 { margin: 0 0 12px; font-size: 16px; }
+    .muted { color: #667085; font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border-bottom: 1px solid #eef0f2; padding: 6px 8px; text-align: left; }
+    .first { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+    .metric { background: #f8fafc; border-radius: 8px; padding: 10px; }
+    .metric strong { display: block; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="card">
+      <h1>novel status</h1>
+      <p class="muted">自动轮询 state/project-status.yaml · 每 2 秒刷新</p>
+      <div id="error" class="muted"></div>
+      <div id="first" class="first"></div>
+    </div>
+    <div class="card">
+      <h2>Volumes</h2>
+      <div id="volumes"><p class="muted">loading...</p></div>
+    </div>
+    <div class="card">
+      <h2>Chapters</h2>
+      <div id="chapters"><p class="muted">loading...</p></div>
+    </div>
+  </main>
+  <script src="/status.js"></script>
+</body>
+</html>

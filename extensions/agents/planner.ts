@@ -1,4 +1,3 @@
-/** Planner agent — writes `plan:` frontmatter and transitions status → planned. */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent"

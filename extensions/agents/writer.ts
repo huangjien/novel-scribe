@@ -1,4 +1,3 @@
-/** Writer agent — drafts chapter prose from scene context and appends a recap entry. */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
 import { Type } from "typebox"
 import {

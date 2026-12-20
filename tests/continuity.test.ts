@@ -335,9 +335,6 @@ describe("findArcStageDivergences", () => {
 
 describe("continuity.ts — uncovered guards", () => {
 	it("parseScenesFromBody ignores an id-only marker when no pov follows it", () => {
-		// Q5 contract: load-bearing markers carry both id and pov. A marker
-		// with no pov anywhere after it cannot complete a match — it simply
-		// produces no scene rather than throwing.
 		expect(parseScenesFromBody("@scene id=orphan\n\nProse continues.")).toEqual([])
 	})
 

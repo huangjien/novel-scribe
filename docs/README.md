@@ -33,9 +33,10 @@ ADR directory: [`adr/`](./adr/)
 | [0012](./adr/0012-v0-3-writer-safety-and-embedding-eval.md) | v0.3 — writer frontmatter safety + embedding retrieval evaluation                                     | Q28 + Q29 + Q30 + Q31 + Q32       |
 | [0013](./adr/0013-v0-4-prompt-improvement.md)               | v0.4 — prompt improvement (Markdown-only; SQLite deferred to v0.5+)                                   | Q33 + Q34 + Q35 + Q36 + Q37 + Q38 |
 | [0014](./adr/0014-upstream-authoring-stages.md)             | v0.5 — upstream authoring stages (bible / outline / beats / choices) + `lookup_wst_prompt`            | Q39 + Q40 + Q41 + Q42 + Q43 + Q44 + Q45 |
-| [0015](./adr/0015-local-first-wiki-ranking-and-caches.md)   | Local-first wiki ranking (LLM rerank opt-in), in-process wiki/continuity caches                        | Q46 + Q47 |
+| [0015](./adr/0015-local-first-wiki-ranking-and-caches.md)   | Local-first wiki ranking (LLM rerank opt-in), in-process wiki/continuity caches                        | Q46 + Q47                         |
+| [0016](./adr/0016-pstack-product-migration.md)              | v0.8.0 — pstack-style product migration (core + CLI + status file + QC isolation + HTML)               | Q48–Q54                           |
 
-Fifteen issued, zero open. Every locked Q-decision traces to an ADR; ADR-0011 is the only clarification-only ADR (no new Q).
+Sixteen issued, zero open. Every locked Q-decision traces to an ADR; ADR-0011 is the only clarification-only ADR (no new Q).
 
 ## Milestone plans
 
@@ -46,6 +47,7 @@ holds the design itself. Index: [`plans/index.md`](./plans/index.md).
 | Plan                                                     | Status         | Covers                                                                                     |
 | -------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------ |
 | [2026-12-20-upstream-authoring-stages-design.md](./plans/2026-12-20-upstream-authoring-stages-design.md) | 已实现 | Upstream authoring stages — `/novel bible` / `outline` / `beats` / `choices`, `lookup_wst_prompt`, rolling recap, plus six conventions adopted from ai-video-factory. |
+| [2026-12-20-pstack-product-migration-design.md](./plans/2026-12-20-pstack-product-migration-design.md) | 实施中 | v0.8.0 pstack-style product migration — core + CLI + adapters, project/volume/chapter status file, producer/QC model isolation, step HTML templates, live status page. |
 
 ## Per-phase
 
@@ -67,7 +69,7 @@ flowchart TD
     R --> S[".planning/STATE.md<br/>maintainers: phase + ADR tracking"]
     R --> D[docs/]
     D --> DR["README.md (this file)<br/>project-wide doc index"]
-    D --> AD["adr/<br/>15 accepted, zero open (Q1–Q47; ADR-0011 is clarification-only)"]
+    D --> AD["adr/<br/>16 accepted, zero open (Q1–Q54; ADR-0011 is clarification-only)"]
     D --> PL["plans/<br/>milestone design docs + index"]
     D --> P["phase-7/<br/>Phase 7 tmux stance + opt-in layout"]
 ```

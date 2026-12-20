@@ -1,4 +1,3 @@
-/** Shared agent plumbing: model guard, LLM completion, text extraction. */
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent"
 import { Type } from "typebox"
 import { DEFAULT_LANGUAGE, type Language, localizedError, toolStrings } from "../i18n/index.ts"

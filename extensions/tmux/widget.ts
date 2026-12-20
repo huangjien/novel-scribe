@@ -1,5 +1,3 @@
-/** Phase 7 status widget: resumable chapters, story lines, canon dockets. */
-
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent"
@@ -115,18 +113,9 @@ export function registerStatusWidget(pi: ExtensionAPI): void {
 			pi.sendUserMessage("pi-novel-scribe: novel repo not resolved; widget skipped.")
 			return
 		}
-		const lines = buildWidgetLines(state)
-		try {
-			ctx.ui.setWidget(
-				"pi-novel-scribe",
-				lines.map((l) => l.text),
-			)
-		} catch {
-			// setWidget throws in -p mode where UI is unavailable.
-			ctx.ui.notify(
-				`pi-novel-scribe widget skipped: ${lines.length} line(s) would have been shown in interactive mode.`,
-				"info",
-			)
-		}
+		ctx.ui.setWidget(
+			"pi-novel-scribe",
+			buildWidgetLines(state).map((line) => line.text),
+		)
 	})
 }

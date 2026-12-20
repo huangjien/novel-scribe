@@ -1,7 +1,3 @@
-/**
- * Shared registration helper for upstream `delegate_to_*` tools.
- */
-
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent"
 import type { TObject } from "typebox"
 import { DEFAULT_LANGUAGE, toolStrings } from "../i18n/index.ts"

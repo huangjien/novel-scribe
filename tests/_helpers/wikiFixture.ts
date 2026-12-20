@@ -1,10 +1,3 @@
-/**
- * Shared wiki fixture: an on-disk SQLite DB with the same FTS5 schema
- * as the wst snapshot (subset of tables used by wiki-context tests).
- * Extracted from the inline fixture in wiki.test.ts so packet-level
- * injection tests (ADR-0008) can reuse it.
- */
-
 import type { DatabaseSync as DatabaseSyncInstance } from "node:sqlite"
 import { DatabaseSync } from "../../extensions/wiki/db.ts"
 
@@ -122,18 +115,8 @@ export function seedWikiFixture(dbPath: string): void {
 	db.close()
 }
 
-// ============================================================================
-// Embedding-eval fixture (ADR-0012 Q30 / Phase 14)
-// ============================================================================
-
-/**
- * 32-word vocabulary used to deterministically vectorize fixture rows.
- * Each word is hashed into one of 32 buckets by simple sum-of-codepoints
- * mod 32 — so the vector for any text is a pure function of its words.
- */
 const VOCAB_SIZE = 32
 
-/** Tokenize and hash into a 32-dim bag-of-hashes vector, then L2-normalize. */
 export function fixtureVectorize(text: string): number[] {
 	const vec = new Array<number>(VOCAB_SIZE).fill(0)
 	for (const word of text.toLowerCase().split(/\W+/)) {
@@ -153,7 +136,6 @@ export function fixtureVectorize(text: string): number[] {
 	return vec
 }
 
-/** Cosine similarity between two unit-length vectors. */
 export function cosineSimilarity(a: number[], b: number[]): number {
 	let dot = 0
 	for (let i = 0; i < a.length; i++) dot += (a[i] ?? 0) * (b[i] ?? 0)
@@ -164,22 +146,10 @@ function vectorToText(v: number[]): string {
 	return JSON.stringify(v.map((n) => Number(n.toFixed(6))))
 }
 
-/**
- * Seed a populated fixture for the Phase 14 embedding evaluation.
- * Adds rows to all 3 tables (more than seedWikiFixture so precision
- * can be measured against non-trivial candidate sets) and writes a
- * deterministic 32-dim TF-style vector into each row's `embedding`
- * column.
- *
- * The eval queries in `tests/embedding-eval.test.ts` are designed
- * against these specific rows — when you add/rename a row, update
- * the queries and the expected-top-1 list.
- */
 export function seedEmbeddingEvalFixture(dbPath: string): void {
 	const db = new DatabaseSync(dbPath)
 	db.exec(WIKI_FIXTURE_SCHEMA_SQL)
 
-	// story_lines (5 rows)
 	const storyLines: Array<{
 		id: string
 		title: string
