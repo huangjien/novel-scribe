@@ -223,8 +223,8 @@ describe("registerStatusWidget", () => {
 			expect(setWidgetCalls).toHaveLength(1)
 			expect(notifyCalls).toHaveLength(0)
 			const [name, lines] = setWidgetCalls[0] as [string, string[]]
-			expect(name).toBe("pi-novel-scribe")
-			expect(lines[0]).toContain("pi-novel-scribe")
+			expect(name).toBe("novel-scribe")
+			expect(lines[0]).toContain("novel-scribe")
 			expect(lines.join("\n")).toContain("ch 2")
 		} finally {
 			rmSync(repo, { recursive: true, force: true })

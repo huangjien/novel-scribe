@@ -1,6 +1,6 @@
 ---
 name: novel-beats-agent
-description: Runs pi-novel-scribe chapter beat-sheet generation through the novel CLI and reports gated beat sheets.
+description: Runs novel-scribe chapter beat-sheet generation through the novel CLI and reports gated beat sheets.
 ---
 
 # Novel Beats Agent

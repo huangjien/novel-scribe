@@ -1,6 +1,6 @@
 ---
 name: novel-stages
-description: Run pi-novel-scribe upstream authoring stages through the novel CLI (bible, outline, beats, choices). Never edit stage artifacts directly.
+description: Run novel-scribe upstream authoring stages through the novel CLI (bible, outline, beats, choices). Never edit stage artifacts directly.
 ---
 
 # Novel Upstream Stages

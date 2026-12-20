@@ -1,4 +1,4 @@
-# pi-novel-scribe — Business Logic Overview
+# novel-scribe — Business Logic Overview
 
 > **What this is:** a synthesis of the project's business logic, produced by reading the
 > spec and source on 2026-09-19. Written as a standalone briefing — for the full detail,

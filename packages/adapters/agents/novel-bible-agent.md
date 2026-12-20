@@ -1,6 +1,6 @@
 ---
 name: novel-bible-agent
-description: Runs pi-novel-scribe bible generation through the novel CLI and reports the editor-gated artifacts.
+description: Runs novel-scribe bible generation through the novel CLI and reports the editor-gated artifacts.
 ---
 
 # Novel Bible Agent

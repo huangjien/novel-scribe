@@ -1,4 +1,4 @@
-# route.yaml — pi-novel-scribe Director routing rules
+# route.yaml — novel-scribe Director routing rules
 #
 # Read by: `extensions/orchestrator/route.ts` on every Director invocation.
 # Modeled on `~/.agents/route.yaml` (Major orchestrator pattern).

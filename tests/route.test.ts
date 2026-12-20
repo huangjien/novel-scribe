@@ -105,7 +105,7 @@ recursion_caps_default:
 let sandbox: string
 
 beforeEach(() => {
-	sandbox = mkdtempSync(join(tmpdir(), "pi-novel-scribe-route-test-"))
+	sandbox = mkdtempSync(join(tmpdir(), "novel-scribe-route-test-"))
 })
 
 afterEach(() => {

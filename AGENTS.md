@@ -1,4 +1,4 @@
-# AGENTS.md — pi-novel-scribe
+# AGENTS.md — novel-scribe
 
 > **Project guide for agent tools.** Canonical entrypoint — there is no `CLAUDE.md`.
 > Built as a [pi](https://pi.dev/) extension (TypeScript) for long-form novel writing.
@@ -6,11 +6,11 @@
 
 ## Project at a glance
 
-- **Name:** pi-novel-scribe — Pi extension for autonomous long-form novel writing
-- **Runtime:** [Pi](https://github.com/earendil-works/pi) v1.4.0 (peer deps declared `"*"`; typecheck + tests run against the 1.4.0 type doubles)
+- **Name:** novel-scribe — Novel writing product: deterministic core, `novel` CLI, quality gates, and thin harness adapters
+- **Runtime:** Node 22+ CLI + Pi adapter ([Pi](https://github.com/earendil-works/pi) v1.4.0 peer deps declared `"*"`; typecheck + tests run against the 1.4.0 type doubles)
 - **Language:** TypeScript (erasable syntax only — see [Conventions](#conventions))
-- **Status:** v0.1 through v0.5 milestones complete (15 phases + v0.5 upstream authoring stages per ADR-0014 Q39–Q45: `/novel bible`, `/novel outline`, `/novel beats`, `/novel choices`, `lookup_wst_prompt`, rolling recap, prompt evals). Q1–Q54 locked; 668/668 tests passing. **v0.8.0:** pstack-style product migration in progress (ADR-0016 Q48–Q54).
-- **Primary principle:** Pi is the runtime; the extension provides novel-specific orchestration. The author remains the final authority on canon.
+- **Status:** v0.1 through v0.5 and v0.8.0 complete (15 phases + v0.5 upstream authoring stages per ADR-0014 Q39–Q45 + v0.8.0 pstack product migration per ADR-0016 Q48–Q54). Q1–Q54 locked; 668/668 tests passing.
+- **Primary principle:** The deterministic core owns novel orchestration and state; harness adapters only present it. The author remains the final authority on canon.
 
 ## Where to look
 
@@ -124,7 +124,7 @@ These are non-negotiable. Violating any of them breaks the system.
 ## Layout (current — v0.5 shipped)
 
 ```
-pi-novel-scribe/
+novel-scribe/
 ├── package.json                # pi manifest + scripts (vitest 5, biome 2.5, TS 7)
 ├── tsconfig.json               # strict, Node strip-only (erasable TS)
 ├── biome.json                  # lint + format (v2 schema)

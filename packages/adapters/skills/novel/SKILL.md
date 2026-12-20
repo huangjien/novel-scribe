@@ -1,11 +1,11 @@
 ---
 name: novel
-description: Thin pstack-style entry point for pi-novel-scribe. Use the novel CLI for every novel-repo mutation, status read, quality check, and approval; never edit state files directly.
+description: Thin pstack-style entry point for novel-scribe. Use the novel CLI for every novel-repo mutation, status read, quality check, and approval; never edit state files directly.
 ---
 
 # Novel Authoring Entry Point
 
-This skill is the cross-harness adapter for pi-novel-scribe. Deterministic logic lives in
+This skill is the cross-harness adapter for novel-scribe. Deterministic logic lives in
 `packages/core`; this file only tells the model which `novel` CLI command to run.
 
 ## Commands

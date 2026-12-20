@@ -1,6 +1,6 @@
 # pstack 式产品迁移与 v0.8.0 开发设计（2026-12-20）
 
-**状态：** 实施中（阶段 0 已签发 ADR-0016；首轮 core/status/quality/render/status server 已落地）
+**状态：** 已实现（ADR-0016 已签发；core + `novel` CLI + 薄 pi/skills/agents adapter、状态文件、模型隔离、HTML 输出与实时状态页已落地）
 
 **版本目标：** 0.8.0
 
@@ -57,7 +57,7 @@ v0.8.0 同时加入项目/卷/章节状态文件、生产与质控模型隔离�
 ## 2. 目标架构（pstack 式产品）
 
 ```text
-pi-novel-scribe/
+novel-scribe/
 ├── packages/
 │   ├── core/                     # 纯确定性领域层，无 harness import
 │   │   ├── domain/               # schemas, canon, continuity, status, volumes

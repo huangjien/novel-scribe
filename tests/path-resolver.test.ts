@@ -8,7 +8,7 @@ import { resolveNovelRepo, walkUp } from "../extensions/state/path-resolver.ts"
 let sandbox: string
 
 beforeEach(() => {
-	sandbox = mkdtempSync(join(tmpdir(), "pi-novel-scribe-test-"))
+	sandbox = mkdtempSync(join(tmpdir(), "novel-scribe-test-"))
 })
 
 afterEach(() => {

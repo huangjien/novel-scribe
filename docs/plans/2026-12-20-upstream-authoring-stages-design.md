@@ -23,7 +23,7 @@
 
 ## 0. 结论先行
 
-**做什么**：在 pi-novel-scribe 内新增四个上游阶段 —— `/novel bible`（世界观·政治·人物）、
+**做什么**：在 novel-scribe 内新增四个上游阶段 —— `/novel bible`（世界观·政治·人物）、
 `/novel outline`（大纲）、`/novel beats`（细纲）、`/novel choices`（套路与剧情选择），
 以及 `lookup_wst_prompt` 工具（ADR-0013 §6 已登记的 β-2）。
 
@@ -363,7 +363,7 @@ outline 的运行时查表失败时也要能继续，因此四个阶段都有本
 
 ### 取舍 A：上游阶段放在哪
 
-| | Option A1：在 pi-novel-scribe 加四个阶段与工具 | Option A2：在 ai-video-factory 建 `video novel` CLI |
+| | Option A1：在 novel-scribe 加四个阶段与工具 | Option A2：在 ai-video-factory 建 `video novel` CLI |
 | --- | --- | --- |
 | 已有资产 | 五 agent + 状态机 + 门禁 + `wiki_search` 全部现成 | 只有 `@video/llm` + prompt 注册表 |
 | 语料接入 | 已在用同一份 | 需复制 wst 语料进本仓库 |
@@ -504,7 +504,7 @@ ai-video-factory 侧新增 `video novel-story <novel-repo> --chapters 1-3`，
 
 | # | 决策 | 依据 |
 | --- | --- | --- |
-| Q39 | 四个上游阶段与 `lookup_wst_prompt` 工具在 pi-novel-scribe 实现；ai-video-factory 只做视频桥接，不复制语料、不重建写作管线 | §6 取舍 A |
+| Q39 | 四个上游阶段与 `lookup_wst_prompt` 工具在 novel-scribe 实现；ai-video-factory 只做视频桥接，不复制语料、不重建写作管线 | §6 取舍 A |
 | Q40 | 提示词来源混合策略：四个阶段各有本地 `prompts/stages/<stage>.md`；wst 已有的键（outline 的 `system.snowflake_page`）运行时查表（`lookup_wst_prompt`），查不到时回落本地阶段提示词并附警告；**不**把 26 条复制进 `prompts/` | §6 取舍 B；ADR-0013 §3 |
 | Q41 | 上游阶段的门禁形态：复用 `openApprovalGate()` 原语，草稿后缀跟随产物（`.md.draft` / `.yaml.draft`）→ `$EDITOR` → 保存=批准；不另造审批流，不复用 `canon_approve` | P4；Q8 |
 | Q42 | 上游产物属于 authored state，**不进** Canon Change 流程；进入正文的事实才走 `canon_propose` | §6 取舍 C；ADR-0002 |

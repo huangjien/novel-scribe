@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# layout.sh — spawn a tmux session for pi-novel-scribe Phase 7.
+# layout.sh — spawn a tmux session for novel-scribe Phase 7.
 #
 # Pane layout (from §16 of the architecture review):
 #
@@ -32,7 +32,7 @@ NEXT_CHAPTER=$(ls -1 "$NOVEL_REPO/chapters" 2>/dev/null \
   | grep -v 'approved\|canonized' | head -1 || true)
 
 # Spawn detached session, then build the layout.
-tmux new-session -d -s "$SESSION" -n pi-novel-scribe -c "$NOVEL_REPO"
+tmux new-session -d -s "$SESSION" -n novel-scribe -c "$NOVEL_REPO"
 
 # Left pane (default) → run pi.
 tmux send-keys -t "${SESSION}:0.0" "pi" "C-m"

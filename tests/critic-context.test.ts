@@ -7,7 +7,7 @@ import { extractYamlBlock } from "../extensions/novel/yaml-extract.ts"
 
 let sandbox: string
 beforeEach(() => {
-	sandbox = mkdtempSync(join(tmpdir(), "pi-novel-scribe-critic-ctx-"))
+	sandbox = mkdtempSync(join(tmpdir(), "novel-scribe-critic-ctx-"))
 })
 afterEach(() => {
 	rmSync(sandbox, { recursive: true, force: true })

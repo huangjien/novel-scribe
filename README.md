@@ -1,8 +1,8 @@
-# pi-novel-scribe
+# novel-scribe
 
-> **Pi extension for autonomous long-form novel writing.**
-> Status: **v0.1 through v0.5 milestones complete** (15 implementation phases + v0.5 upstream authoring stages, **668/668 tests passing**, v0.8.0 pstack product migration in progress). v0.5 ships `/novel bible`, `/novel outline`, `/novel beats`, `/novel choices`, `lookup_wst_prompt`, rolling recap, and two-layer prompt evals ([ADR-0014](docs/adr/0014-upstream-authoring-stages.md)); v0.8.0 adds the `novel` CLI, status/quality/HTML pipeline, and thin skill adapters ([ADR-0016](docs/adr/0016-pstack-product-migration.md)).
-> **v0.8.0:** pstack-style product migration in progress ([design](docs/plans/2026-12-20-pstack-product-migration-design.md) · [ADR-0016](docs/adr/0016-pstack-product-migration.md) · [migration guide](docs/migration-v0.8.0.md)).
+> **Novel writing product with a deterministic core, `novel` CLI, and thin harness adapters.**
+> Status: **v0.1 through v0.5 and v0.8.0 complete** (15 implementation phases + v0.5 upstream authoring stages + v0.8.0 pstack product migration, **668/668 tests passing**). v0.5 ships `/novel bible`, `/novel outline`, `/novel beats`, `/novel choices`, `lookup_wst_prompt`, rolling recap, and two-layer prompt evals ([ADR-0014](docs/adr/0014-upstream-authoring-stages.md)); v0.8.0 adds the `novel` CLI, status/quality/HTML pipeline, and thin skill/agent adapters ([ADR-0016](docs/adr/0016-pstack-product-migration.md)).
+> **v0.8.0:** pstack-style product migration complete ([design](docs/plans/2026-12-20-pstack-product-migration-design.md) · [ADR-0016](docs/adr/0016-pstack-product-migration.md) · [migration guide](docs/migration-v0.8.0.md)).
 
 A TypeScript [pi](https://pi.dev/) extension that orchestrates five agents
 (Director, Planner, Writer, Critic, Continuity) for novel writing. The
@@ -97,7 +97,7 @@ tests/                           74 vitest spec files (668 tests)
 | [CONTEXT.md](CONTEXT.md)                                           | Canonical glossary of 23 locked architectural terms                                                                                                              |
 | [.planning/STATE.md](.planning/STATE.md)                           | Milestone + phase tracker (v0.1–v0.5 complete)                                                                                                                   |
 | [docs/plans/2026-12-20-upstream-authoring-stages-design.md](docs/plans/2026-12-20-upstream-authoring-stages-design.md) | v0.5 upstream stages + six conventions design (已实现)                                                                                                             |
-| [docs/plans/2026-12-20-pstack-product-migration-design.md](docs/plans/2026-12-20-pstack-product-migration-design.md) | v0.8.0 pstack-style product migration design (实施中)                                                                                                              |
+| [docs/plans/2026-12-20-pstack-product-migration-design.md](docs/plans/2026-12-20-pstack-product-migration-design.md) | v0.8.0 pstack-style product migration design (已实现)                                                                                                              |
 | [pi-novel-architecture-review.md](pi-novel-architecture-review.md) | Original spec (v0.4 with Update Log)                                                                                                                             |
 | [AGENTS.md](AGENTS.md)                                             | Project guide for agent tools (conventions, rules)                                                                                                               |
 | [docs/README.md](docs/README.md)                                   | Project-wide doc index                                                                                                                                           |

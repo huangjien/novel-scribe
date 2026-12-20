@@ -1,11 +1,11 @@
 case: opening-draft
 agent: writer
-prompt_hash: sha256:17343043d46c904a591b2e0d789f2e4190c7c04801871ca546ba501213a1fe39
+prompt_hash: sha256:3865c2d36e0314a55a9a2f3d755b3181297c3650523e91e7c6817523ae631fc2
 envelopes:
   en:
     path: prompts/writer.md
-    bytes: 4834
-    content_sha256: sha256:22f86f17507e98427f286e30ee9a91ba9377ce54149745488da237be68a6657b
+    bytes: 4831
+    content_sha256: sha256:194a994b4ad3011a1ac926b734857c5f7ab452c8775de8c78da019cbd7cc05c7
     sections:
       - '## Identity'
       - '## Core Objective'
@@ -19,8 +19,8 @@ envelopes:
     input_sha256: sha256:674860a01f582f238a8f76a86eb6976be4456c2ea23dbaae708184d6ee3d559f
   zh:
     path: prompts/zh/writer.md
-    bytes: 4317
-    content_sha256: sha256:1739aaba13fb931c91251b4ba1a4718fc1edef0c1fc5e94d4001d2d37c5756f7
+    bytes: 4314
+    content_sha256: sha256:643f3be3dbd836f761225aa62a7eeb602893bfc78be0bfdbd31791927ecfc0a2
     sections:
       - '## 身份'
       - '## 核心目标'

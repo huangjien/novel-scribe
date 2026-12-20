@@ -1,6 +1,6 @@
 ---
 name: novel-quality-agent
-description: Runs pi-novel-scribe quality scoring and chapter approval through the novel CLI. Requires isolated producer and QC models.
+description: Runs novel-scribe quality scoring and chapter approval through the novel CLI. Requires isolated producer and QC models.
 ---
 
 # Novel Quality Agent

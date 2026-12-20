@@ -6,7 +6,7 @@ import { listResumableChapters } from "../extensions/novel/resume-scan.ts"
 
 let sandbox: string
 beforeEach(() => {
-	sandbox = mkdtempSync(join(tmpdir(), "pi-novel-scribe-resume-test-"))
+	sandbox = mkdtempSync(join(tmpdir(), "novel-scribe-resume-test-"))
 })
 afterEach(() => {
 	rmSync(sandbox, { recursive: true, force: true })

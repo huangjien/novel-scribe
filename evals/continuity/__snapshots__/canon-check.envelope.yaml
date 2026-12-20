@@ -1,11 +1,11 @@
 case: canon-check
 agent: continuity
-prompt_hash: sha256:ae3684df0f909dd6faf969f4070dd53d7a5eb1d518947542feac34983554c632
+prompt_hash: sha256:4a3b3d129b8decee02f71b0bec83125d0d6e1bf7911e9af9d1693943718d3746
 envelopes:
   en:
     path: prompts/continuity.md
-    bytes: 4303
-    content_sha256: sha256:a51714c1b86af2b8ae507911ed3bef9ca316ddb09f497ba50396567e1476f628
+    bytes: 4300
+    content_sha256: sha256:7168b829b1d06c66e38306000d22bd77300adf35e7cafc473a37fcc633031efe
     sections:
       - '## Identity'
       - '## Core Objective'
@@ -19,8 +19,8 @@ envelopes:
     input_sha256: sha256:1134f9187cce8861f0c4fbf889618244dc35c7d29c532b5c0678ca2947e7c2bd
   zh:
     path: prompts/zh/continuity.md
-    bytes: 3918
-    content_sha256: sha256:35591a9e5f67a37d7bd115a44a6bfe23090039305d30564bd54af86de3d1350b
+    bytes: 3915
+    content_sha256: sha256:36368a441e6a56d1a10c6483cd435042de57c851a347b8fcc48f9442ffdb8366
     sections:
       - '## 身份'
       - '## 核心目标'

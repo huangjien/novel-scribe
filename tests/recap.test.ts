@@ -13,7 +13,7 @@ import {
 
 let sandbox: string
 beforeEach(() => {
-	sandbox = mkdtempSync(join(tmpdir(), "pi-novel-scribe-recap-"))
+	sandbox = mkdtempSync(join(tmpdir(), "novel-scribe-recap-"))
 })
 afterEach(() => {
 	rmSync(sandbox, { recursive: true, force: true })

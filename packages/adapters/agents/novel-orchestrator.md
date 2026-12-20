@@ -1,6 +1,6 @@
 ---
 name: novel-orchestrator
-description: Thin cross-harness orchestrator for pi-novel-scribe. Chooses the next novel CLI command from author intent and project status.
+description: Thin cross-harness orchestrator for novel-scribe. Chooses the next novel CLI command from author intent and project status.
 ---
 
 # Novel Orchestrator

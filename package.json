@@ -1,7 +1,7 @@
 {
-	"name": "pi-novel-scribe",
+	"name": "novel-scribe",
 	"version": "0.8.0",
-	"description": "Pi extension for long-form novel writing. Five agents (Director, Planner, Writer, Critic, Continuity) + workflow engine + LLM wiki + en/zh i18n.",
+	"description": "Novel writing product with deterministic core, novel CLI, quality gates, step HTML output, and thin harness adapters (pi, skills, agents).",
 	"type": "module",
 	"keywords": [
 		"pi-package"

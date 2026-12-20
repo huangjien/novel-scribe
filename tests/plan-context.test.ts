@@ -6,7 +6,7 @@ import { composePlanRequest } from "../extensions/novel/plan-context.ts"
 
 let sandbox: string
 beforeEach(() => {
-	sandbox = mkdtempSync(join(tmpdir(), "pi-novel-scribe-plan-ctx-"))
+	sandbox = mkdtempSync(join(tmpdir(), "novel-scribe-plan-ctx-"))
 })
 afterEach(() => {
 	rmSync(sandbox, { recursive: true, force: true })

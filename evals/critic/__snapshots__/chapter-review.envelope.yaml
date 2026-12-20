@@ -1,11 +1,11 @@
 case: chapter-review
 agent: critic
-prompt_hash: sha256:a7737cfdfd7bdedce8acc56f097217c798fdf8bf78fb509daf3ea4df1009f9e8
+prompt_hash: sha256:f3ca4af0ce7445fe2c3337b18c89a532ae93c5680321cac01853cbe83d73f9df
 envelopes:
   en:
     path: prompts/critic.md
-    bytes: 4394
-    content_sha256: sha256:9cf6c4feb34302fbcfb125d5902ee698e9c9411331cb4243b7322459613095d6
+    bytes: 4391
+    content_sha256: sha256:4fb3f3b01d5a391a08a0d6a97c3ac635faa21bf939ccf26ce249c419cabc334e
     sections:
       - '## Identity'
       - '## Core Objective'
@@ -19,8 +19,8 @@ envelopes:
     input_sha256: sha256:985633a218050a91eb0d820a186f62ca8834bf63bd9e86a178f44a34572477e1
   zh:
     path: prompts/zh/critic.md
-    bytes: 4144
-    content_sha256: sha256:be0cfc5895c05c39717c151012d6c9095c85f5f46795d269538714c2ea4ae238
+    bytes: 4141
+    content_sha256: sha256:852b0439f5a698f790fc3730ae0fc073fccb1c3acd6c3d3ef13582505725ff5b
     sections:
       - '## 身份'
       - '## 核心目标'

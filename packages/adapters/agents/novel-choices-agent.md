@@ -1,6 +1,6 @@
 ---
 name: novel-choices-agent
-description: Runs pi-novel-scribe trope and plot choices through the novel CLI and reports the chosen/alternative decisions.
+description: Runs novel-scribe trope and plot choices through the novel CLI and reports the chosen/alternative decisions.
 ---
 
 # Novel Choices Agent

@@ -1,6 +1,6 @@
 ---
 name: novel-outline-agent
-description: Runs pi-novel-scribe outline generation through the novel CLI and reports the selected structure and story lines.
+description: Runs novel-scribe outline generation through the novel CLI and reports the selected structure and story lines.
 ---
 
 # Novel Outline Agent

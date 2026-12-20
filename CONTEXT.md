@@ -1,6 +1,6 @@
-# CONTEXT.md — pi-novel-scribe glossary
+# CONTEXT.md — novel-scribe glossary
 
-> **Canonical domain language** for the pi-novel-scribe project. Terms here are
+> **Canonical domain language** for the novel-scribe project. Terms here are
 > the contract between architecture, code, and prose. New terms land here as
 > they resolve. Implementation detail does not belong here — only language that
 > domain experts (the author + future agents) need to agree on.
@@ -11,7 +11,7 @@
 
 A standalone git repository that owns everything **about one novel**:
 chapters, characters, world, story plans, foreshadowing, canon state. One
-install of pi-novel-scribe can serve N novel repos; each novel repo is
+install of novel-scribe can serve N novel repos; each novel repo is
 independent and author-owned. The extension never writes into the novel repo
 _through_ itself; it reads/writes via filesystem paths declared by the repo.
 
@@ -28,7 +28,7 @@ is not a passive consumer — they make the consequential calls.
 
 ## Boundaries
 
-### **Extension repo** (this repo: `pi-novel-scribe`)
+### **Extension repo** (this repo: `novel-scribe`)
 
 TypeScript pi extension. Owns the agents, skills, tools, workflows. **No
 novel prose lives here.** Stateless across novels.
@@ -188,7 +188,7 @@ itself.
 
 ### **Substrate-first MVP** — extension + editor + status, no LLM
 
-The first vertical shipped under pi-novel-scribe is **substrate-only**:
+The first vertical shipped under novel-scribe is **substrate-only**:
 the extension loads via `pi -e ./extensions/index.ts`, registers
 `/novel write`, opens the next chapter file in `$EDITOR`, and updates the
 chapter `status` frontmatter based on save/quit semantics. No LLM calls
@@ -325,7 +325,7 @@ _Avoid_: chapter pipeline, planner step
 
 **Flagged ambiguities:** "Stage" also names workflow status values (planned, drafted, and so on). Upstream stage always means one of the four authoring commands.
 
-> **Decision:** Four upstream stages run in pi-novel-scribe before the chapter pipeline. (Locked 2026-12-20, ADR-0014 Q39.)
+> **Decision:** Four upstream stages run in novel-scribe before the chapter pipeline. (Locked 2026-12-20, ADR-0014 Q39.)
 
 ### **Story bible**
 

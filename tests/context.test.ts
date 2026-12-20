@@ -6,7 +6,7 @@ import { composeSceneContext, isDraftable } from "../extensions/novel/context.ts
 
 let sandbox: string
 beforeEach(() => {
-	sandbox = mkdtempSync(join(tmpdir(), "pi-novel-scribe-ctx-"))
+	sandbox = mkdtempSync(join(tmpdir(), "novel-scribe-ctx-"))
 })
 afterEach(() => {
 	rmSync(sandbox, { recursive: true, force: true })

@@ -6,7 +6,7 @@ import { checkRequiresState } from "../extensions/novel/requires-state.ts"
 
 let sandbox: string
 beforeEach(() => {
-	sandbox = mkdtempSync(join(tmpdir(), "pi-novel-scribe-rs-test-"))
+	sandbox = mkdtempSync(join(tmpdir(), "novel-scribe-rs-test-"))
 })
 afterEach(() => {
 	rmSync(sandbox, { recursive: true, force: true })

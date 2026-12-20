@@ -1,6 +1,6 @@
 ---
 name: novel-quality
-description: Run pi-novel-scribe quality control and chapter approval through the novel CLI. Producer and QC must use different models.
+description: Run novel-scribe quality control and chapter approval through the novel CLI. Producer and QC must use different models.
 ---
 
 # Novel Quality And Approval

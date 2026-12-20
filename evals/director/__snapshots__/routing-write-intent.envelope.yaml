@@ -1,11 +1,11 @@
 case: routing-write-intent
 agent: director
-prompt_hash: sha256:fffec40578a40bd5c6e025ff9b911cc2d3a416bbc4ee009addf831dc9e827d06
+prompt_hash: sha256:78bb5a2078d19b05c3a02d5a6d4ff5b358d1c05397fff8acbb075f0262913856
 envelopes:
   en:
     path: prompts/director.md
-    bytes: 3571
-    content_sha256: sha256:de54d6e5e99989acf59b3235c331f7133cd9641104718d4277a518758ca56bad
+    bytes: 3568
+    content_sha256: sha256:e6370bf608201a4d2cb89a198ba3695c9b01bfddb9736a24fd7a96c4e98961d9
     sections:
       - '## Identity'
       - '## Core Objective'
@@ -19,8 +19,8 @@ envelopes:
     input_sha256: sha256:a06a5852951568fd330a0693898957d5b42191a1bc0d376488059056b185dd88
   zh:
     path: prompts/zh/director.md
-    bytes: 3382
-    content_sha256: sha256:15f50fca2735cf8868a3c936e7b1c3f4ebcf6b41162340f3494bf48dce2fa1e1
+    bytes: 3379
+    content_sha256: sha256:95235485c2f90fb744a832dd027f16f07ebfe822dcc79b83a59bd9aea27c1feb
     sections:
       - '## 身份'
       - '## 核心目标'

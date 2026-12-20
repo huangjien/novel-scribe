@@ -75,9 +75,9 @@ export default function (pi: ExtensionAPI): void {
 	pi.on("session_start", async (_event, ctx) => {
 		try {
 			const t = loadRouteTable(resolve(ctx.cwd, ROUTE_PATH))
-			ctx.ui.notify(`pi-novel-scribe loaded. ${t.routes.length} routes registered.`, "info")
+			ctx.ui.notify(`novel-scribe loaded. ${t.routes.length} routes registered.`, "info")
 		} catch {
-			ctx.ui.notify("pi-novel-scribe loaded (no route table found yet).", "info")
+			ctx.ui.notify("novel-scribe loaded (no route table found yet).", "info")
 		}
 	})
 

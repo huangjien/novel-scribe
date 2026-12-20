@@ -34,7 +34,7 @@ function pushSection(
 	)
 }
 export function buildWidgetLines(state: WidgetState): readonly WidgetLine[] {
-	const lines: WidgetLine[] = [{ text: `pi-novel-scribe · ${state.novelRepo}`, tone: "info" }]
+	const lines: WidgetLine[] = [{ text: `novel-scribe · ${state.novelRepo}`, tone: "info" }]
 	if (state.resumable.length === 0) {
 		lines.push({
 			text: "Resumable chapters: (none — all chapters approved or canonized)",
@@ -110,11 +110,11 @@ export function registerStatusWidget(pi: ExtensionAPI): void {
 	pi.on("session_start", async (_event, ctx: ExtensionContext) => {
 		const state = await collectWidgetState(ctx.cwd)
 		if (!state) {
-			pi.sendUserMessage("pi-novel-scribe: novel repo not resolved; widget skipped.")
+			pi.sendUserMessage("novel-scribe: novel repo not resolved; widget skipped.")
 			return
 		}
 		ctx.ui.setWidget(
-			"pi-novel-scribe",
+			"novel-scribe",
 			buildWidgetLines(state).map((line) => line.text),
 		)
 	})

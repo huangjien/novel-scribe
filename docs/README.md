@@ -1,4 +1,4 @@
-# pi-novel-scribe — docs index
+# novel-scribe — docs index
 
 Project documentation. Read top-to-bottom on first contact; jump to a
 specific doc only when you know what you're looking for.
@@ -48,7 +48,7 @@ holds the design itself. Index: [`plans/index.md`](./plans/index.md).
 | Plan                                                     | Status         | Covers                                                                                     |
 | -------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------ |
 | [2026-12-20-upstream-authoring-stages-design.md](./plans/2026-12-20-upstream-authoring-stages-design.md) | 已实现 | Upstream authoring stages — `/novel bible` / `outline` / `beats` / `choices`, `lookup_wst_prompt`, rolling recap, plus six conventions adopted from ai-video-factory. |
-| [2026-12-20-pstack-product-migration-design.md](./plans/2026-12-20-pstack-product-migration-design.md) | 实施中 | v0.8.0 pstack-style product migration — core + CLI + adapters, project/volume/chapter status file, producer/QC model isolation, step HTML templates, live status page. |
+| [2026-12-20-pstack-product-migration-design.md](./plans/2026-12-20-pstack-product-migration-design.md) | 已实现 | v0.8.0 pstack-style product migration — core + CLI + adapters, project/volume/chapter status file, producer/QC model isolation, step HTML templates, live status page. |
 
 ## Per-phase
 

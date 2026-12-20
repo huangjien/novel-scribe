@@ -1,6 +1,6 @@
 ---
 name: novel-continuity-agent
-description: Queries or refreshes pi-novel-scribe continuity state through deterministic tools; never invents canon facts.
+description: Queries or refreshes novel-scribe continuity state through deterministic tools; never invents canon facts.
 ---
 
 # Novel Continuity Agent
