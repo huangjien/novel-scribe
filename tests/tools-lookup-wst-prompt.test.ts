@@ -171,6 +171,33 @@ describe("lookup_wst_prompt tool wrapper", () => {
 		})
 	})
 
+	it("returns the Chinese miss note with available keys for an unknown key", async () => {
+		tmpDir = createProject()
+		const result = await runTool(tmpDir, { prompt_key: "system.unknown", language: "zh" })
+		expect(result.content[0]?.text).toBe(
+			`lookup_wst_prompt：未找到提示词键「system.unknown」（原因：missing_key）。\n可用键：system.qa.direct, system.snowflake_page`,
+		)
+		expect(result.details).toEqual({
+			found: false,
+			reason: "missing_key",
+			available_keys: ["system.qa.direct", "system.snowflake_page"],
+		})
+	})
+
+	it("returns the Chinese miss note with an empty-keys placeholder when the DB is missing", async () => {
+		tmpDir = mkdtempSync(join(tmpdir(), "wst-prompt-tool-missing-zh-"))
+		mkdirSync(join(tmpDir, ".pi"), { recursive: true })
+		writeFileSync(
+			join(tmpDir, ".pi", "settings.json"),
+			JSON.stringify({ wikiDbPath: join(tmpDir, "does-not-exist.db") }),
+			"utf8",
+		)
+		const result = await runTool(tmpDir, { prompt_key: "system.snowflake_page", language: "zh" })
+		expect(result.content[0]?.text).toBe(
+			"lookup_wst_prompt：维基数据库不可用（原因：db_unavailable）。",
+		)
+	})
+
 	it("returns a db_unavailable miss note and details when the DB is missing without throwing", async () => {
 		tmpDir = mkdtempSync(join(tmpdir(), "wst-prompt-tool-missing-"))
 		mkdirSync(join(tmpDir, ".pi"), { recursive: true })

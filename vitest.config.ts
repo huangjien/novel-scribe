@@ -20,7 +20,7 @@ export default defineConfig({
 				"extensions/index.ts",
 			],
 			thresholds: {
-				// Informational only — surfaced in `npm run coverage`.
+				// Informational only — surfaced in `npm run test:coverage`.
 				// The tool wrappers + agents need ModelRegistry mocks to
 				// lift the floor; defer to a follow-up.
 				lines: 0,

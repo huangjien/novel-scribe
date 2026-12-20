@@ -17,7 +17,7 @@
 		"format-lint": "biome format --write && biome check",
 		"check": "biome check && tsc --noEmit",
 		"test": "vitest run",
-		"coverage": "vitest run --coverage",
+		"test:coverage": "vitest run --coverage",
 		"watch": "vitest",
 		"eval": "node --experimental-strip-types scripts/prompt-eval.ts",
 		"eval:judge": "node --experimental-strip-types scripts/prompt-eval.ts --judge"
@@ -31,15 +31,15 @@
 		"typebox": "*"
 	},
 	"dependencies": {
-		"js-yaml": "^5.5.0"
+		"js-yaml": "^5.6.1"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.6.3",
+		"@biomejs/biome": "^2.6.11",
 		"@types/js-yaml": "^4.0.9",
-		"@types/node": "^26.6.5",
-		"@vitest/coverage-v8": "^5.0.5",
-		"typescript": "^7.0.2",
-		"vitest": "^5.0.5"
+		"@types/node": "^26.6.12",
+		"@vitest/coverage-v8": "^5.1.2",
+		"typescript": "^7.1.2",
+		"vitest": "^5.1.2"
 	},
 	"pi": {
 		"extensions": [

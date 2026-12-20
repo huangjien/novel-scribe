@@ -56,8 +56,7 @@ export function loadOutlineStructure(
 }
 
 type RowSelection =
-	| { kind: "row"; row: StructureRow }
-	| { kind: "miss"; miss: OutlineStructureLookup }
+	{ kind: "row"; row: StructureRow } | { kind: "miss"; miss: OutlineStructureLookup }
 
 function readStructureRows(cwd: string): StructureRow[] {
 	const db = openWikiDb(resolveWikiDbPath(cwd))

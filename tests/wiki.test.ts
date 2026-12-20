@@ -12,13 +12,24 @@ import {
 	_resetWikiDbCache,
 	DatabaseSync,
 	type DatabaseSyncInstance,
+	ftsColumnsFor,
 	openWikiDb,
+	readWikiDbPathSetting,
 	resolveWikiDbPath,
 } from "../extensions/wiki/db.ts"
-import { buildFtsQuery, ftsSearch, ftsSearchAll } from "../extensions/wiki/fts.ts"
+import {
+	buildFtsQuery,
+	ftsSearch,
+	ftsSearchAll,
+	languageColumnFor,
+	snippetColumnFor,
+	summaryColumnFor,
+	wikiTableFtsColumns,
+} from "../extensions/wiki/fts.ts"
 import { searchWiki } from "../extensions/wiki/index.ts"
 import { buildRerankPrompt, parseRerankResponse } from "../extensions/wiki/rerank.ts"
 import { WIKI_TABLES } from "../extensions/wiki/schema.ts"
+import { textToVector } from "../extensions/wiki/vector.ts"
 
 const FIXTURE_SCHEMA_SQL = `
 CREATE TABLE story_lines (
@@ -278,6 +289,35 @@ describe("extensions/wiki/db", () => {
 	it("openWikiDb throws when the path is missing", () => {
 		expect(() => openWikiDb(join(tmpDir, "does-not-exist.db"))).toThrow(/wiki DB not found/)
 	})
+
+	it("ftsColumnsFor returns the FTS5 columns per table", () => {
+		expect(ftsColumnsFor("story_lines")).toEqual(["title", "description", "content"])
+		expect(ftsColumnsFor("character_templates")).toEqual([
+			"title",
+			"character_summaries",
+			"character_synopses",
+		])
+		expect(ftsColumnsFor("scene_templates")).toEqual(["title", "scene_summaries", "scene_synopses"])
+		expect(ftsColumnsFor("writing_patterns")).toEqual(["title", "summary", "content"])
+		expect(ftsColumnsFor("prompts")).toEqual(["title", "content"])
+	})
+
+	it("readWikiDbPathSetting skips malformed settings files and stops at the filesystem root", () => {
+		// Invalid JSON → parse error → keep walking, return null.
+		mkdirSync(join(tmpDir, ".pi"), { recursive: true })
+		writeFileSync(join(tmpDir, ".pi", "settings.json"), "{ not json", "utf8")
+		expect(readWikiDbPathSetting(tmpDir)).toBeNull()
+		// JSON that is not an object → skipped.
+		writeFileSync(join(tmpDir, ".pi", "settings.json"), JSON.stringify("just-a-string"), "utf8")
+		expect(readWikiDbPathSetting(tmpDir)).toBeNull()
+		// wikiDbPath of the wrong type or empty → skipped.
+		writeFileSync(join(tmpDir, ".pi", "settings.json"), JSON.stringify({ wikiDbPath: 42 }), "utf8")
+		expect(readWikiDbPathSetting(tmpDir)).toBeNull()
+		writeFileSync(join(tmpDir, ".pi", "settings.json"), JSON.stringify({ wikiDbPath: "" }), "utf8")
+		expect(readWikiDbPathSetting(tmpDir)).toBeNull()
+		// The upward walk stops at the filesystem root within the 5-level cap.
+		expect(readWikiDbPathSetting("/")).toBeNull()
+	})
 })
 
 describe("extensions/wiki/fts", () => {
@@ -317,6 +357,35 @@ describe("extensions/wiki/fts", () => {
 		for (let i = 1; i < rows.length; i++) {
 			expect((rows[i - 1]?.bm25 ?? 0) <= (rows[i]?.bm25 ?? 0)).toBe(true)
 		}
+	})
+
+	it("column maps resolve per-table columns for all wiki tables", () => {
+		expect(snippetColumnFor("story_lines")).toBe("content")
+		expect(snippetColumnFor("character_templates")).toBe("character_synopses")
+		expect(snippetColumnFor("scene_templates")).toBe("scene_synopses")
+		expect(snippetColumnFor("writing_patterns")).toBe("content")
+		expect(snippetColumnFor("prompts")).toBe("content")
+		expect(summaryColumnFor("story_lines")).toBe("description")
+		expect(summaryColumnFor("character_templates")).toBe("character_summaries")
+		expect(summaryColumnFor("scene_templates")).toBe("scene_summaries")
+		expect(summaryColumnFor("writing_patterns")).toBe("summary")
+		expect(summaryColumnFor("prompts")).toBe("content")
+		expect(languageColumnFor("story_lines")).toBe("language")
+		expect(languageColumnFor("character_templates")).toBe("language_code")
+		expect(languageColumnFor("scene_templates")).toBe("language_code")
+		expect(languageColumnFor("writing_patterns")).toBe("language_code")
+		expect(languageColumnFor("prompts")).toBe("language")
+	})
+
+	it("wikiTableFtsColumns mirrors ftsColumnsFor for every table", () => {
+		for (const table of WIKI_TABLES) {
+			expect(wikiTableFtsColumns(table)).toEqual(ftsColumnsFor(table))
+		}
+	})
+
+	it("ftsSearch returns empty for a whitespace-only query", () => {
+		const db = openWikiDb(dbPath)
+		expect(ftsSearch(db, "story_lines", "   ", 5)).toEqual([])
 	})
 })
 
@@ -448,6 +517,66 @@ describe("extensions/wiki/index — searchWiki end-to-end", () => {
 			rerank: false,
 		})
 		expect(r2.picks.length).toBeLessThanOrEqual(20)
+	})
+
+	it("merges vector-only candidates behind FTS matches with dedup", async () => {
+		// Two extra rows with precomputed embeddings: one matches "harbor" in
+		// both FTS and vector space (dedup keeps the FTS entry), one matches
+		// only via its embedding (the merge loop pushes it).
+		const seed = new DatabaseSync(dbPath)
+		const insert = seed.prepare(
+			`INSERT INTO story_lines (id, title, description, content, language, embedding, created_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		)
+		insert.run(
+			"sl-vec-only",
+			"Night Crossing",
+			"Two smugglers move contraband under cover of darkness.",
+			"The night crossing nearly failed when the tide turned against the boat.",
+			"en",
+			JSON.stringify(textToVector("harbor night crossing tide")),
+			"2026-04-01T00:00:00Z",
+		)
+		insert.run(
+			"sl-both",
+			"Harbor Standoff",
+			"A standoff erupts when the manifest is questioned at the pier.",
+			"The harbor standoff forces the captain to choose between the crew and the cargo.",
+			"en",
+			JSON.stringify(textToVector("harbor standoff manifest")),
+			"2026-04-02T00:00:00Z",
+		)
+		seed.close()
+
+		const cwd = writeSettings(dbPath)
+		const ctx = makeCtx(cwd)
+		const result = await searchWiki(ctx, "harbor", { rerank: false })
+		const ids = result.candidates.map((c) => c.id)
+		// FTS ordering is canonical: the FTS hit comes first.
+		expect(result.candidates[0]?.id).toBe("sl-both")
+		// Deduped: the FTS entry is kept, the vector duplicate is skipped.
+		expect(ids.filter((id) => id === "sl-both")).toHaveLength(1)
+		// Vector-only candidate is merged in.
+		expect(ids).toContain("sl-vec-only")
+	})
+
+	it("throws when rerank defaults to true and no model is bound", async () => {
+		const cwd = writeSettings(dbPath)
+		const ctx = makeCtx(cwd)
+		await expect(searchWiki(ctx, "narrative", { tables: ["story_lines"] })).rejects.toThrow(
+			/wiki rerank requires an active model/,
+		)
+	})
+
+	it("clamps a NaN topN to the lower bound", async () => {
+		const cwd = writeSettings(dbPath)
+		const ctx = makeCtx(cwd)
+		const result = await searchWiki(ctx, "narrative", {
+			tables: ["story_lines"],
+			topN: Number.NaN,
+			rerank: false,
+		})
+		expect(result.picks.length).toBe(1)
 	})
 
 	it("calls registry.complete() once when rerank=true and ctx.model is set", async () => {

@@ -1,15 +1,39 @@
 /**
  * Tests for the `delegate_to_beats` pi tool wrapper
  * (extensions/tools/beats.ts).
+ *
+ * The stage runner (`runNovelBeats`) is mocked: gating and stage
+ * behavior are covered by tests/beats.test.ts. These tests pin the
+ * wrapper contract — registration, param forwarding, summary
+ * formatting (en/zh), details passthrough, and error propagation.
  */
 
 import { mkdirSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { toolStrings } from "../extensions/i18n/index.ts"
+import { type BeatsRunResult, runNovelBeats } from "../extensions/stages/beats.ts"
 import { registerBeatsTool } from "../extensions/tools/beats.ts"
 import { makeFakeCtx, makeFakePi } from "./_helpers/fakePi.ts"
+
+vi.mock("../extensions/stages/beats.ts", () => ({ runNovelBeats: vi.fn() }))
+
+const runNovelBeatsMock = vi.mocked(runNovelBeats)
+
+interface ToolResult {
+	readonly content: readonly { readonly type: string; readonly text: string }[]
+	readonly details: BeatsRunResult
+}
+
+function makeRunResult(language: "en" | "zh", status: BeatsRunResult["status"]) {
+	return {
+		novelRepo: tmpDir,
+		language,
+		status,
+		artifacts: [{ artifact: "story/beats/chapter-0003.md", outcome: status }],
+	} satisfies BeatsRunResult
+}
 
 let tmpDir = ""
 
@@ -20,6 +44,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	rmSync(tmpDir, { recursive: true, force: true })
+	runNovelBeatsMock.mockReset()
 })
 
 describe("delegate_to_beats tool wrapper", () => {
@@ -50,25 +75,78 @@ describe("delegate_to_beats tool wrapper", () => {
 		}
 	})
 
-	it("rejects before any LLM call when the outline is missing", async () => {
-		mkdirSync(join(tmpDir, "story"), { recursive: true })
+	it("forwards chapter/chapters/language/signal to the stage runner and returns an English summary", async () => {
+		const result = makeRunResult("en", "approved")
+		runNovelBeatsMock.mockResolvedValueOnce(result)
 		const pi = makeFakePi()
 		registerBeatsTool(pi)
-		let llmCalls = 0
-		const ctx = makeFakeCtx({
-			cwd: tmpDir,
-			model: { id: "fake-model" },
-			modelRegistry: {
-				complete: async () => {
-					llmCalls++
-					throw new Error("LLM should not be called")
-				},
-			},
+		const tool = pi.get("delegate_to_beats")
+		const signal = new AbortController().signal
+		const toolResult = (await tool.execute(
+			"call-1",
+			{ chapter: 3, chapters: 5, language: "en" },
+			signal,
+			undefined,
+			makeFakeCtx({ cwd: tmpDir }),
+		)) as ToolResult
+
+		expect(runNovelBeatsMock).toHaveBeenCalledWith(expect.anything(), {
+			chapter: 3,
+			chapters: 5,
+			language: "en",
+			signal,
 		})
+		expect(toolResult.content[0]?.text).toBe(
+			[
+				"Beats run complete (language=en, status=approved).",
+				"- approved: story/beats/chapter-0003.md",
+			].join("\n"),
+		)
+		expect(toolResult.details).toBe(result)
+	})
+
+	it("formats the Chinese summary with a rolled-back status", async () => {
+		const result = makeRunResult("zh", "rolled-back")
+		runNovelBeatsMock.mockResolvedValueOnce(result)
+		const pi = makeFakePi()
+		registerBeatsTool(pi)
+		const tool = pi.get("delegate_to_beats")
+		const toolResult = (await tool.execute(
+			"call-1",
+			{ language: "zh" },
+			undefined,
+			undefined,
+			makeFakeCtx({ cwd: tmpDir }),
+		)) as ToolResult
+
+		expect(runNovelBeatsMock).toHaveBeenCalledWith(expect.anything(), {
+			chapter: undefined,
+			chapters: undefined,
+			language: "zh",
+			signal: undefined,
+		})
+		expect(toolResult.content[0]?.text).toBe(
+			[
+				`拍表运行完成（语言：zh，状态：rolled-back）。`,
+				"- rolled-back: story/beats/chapter-0003.md",
+			].join("\n"),
+		)
+		expect(toolResult.details).toBe(result)
+	})
+
+	it("propagates stage-runner errors (gating itself is covered by tests/beats.test.ts)", async () => {
+		runNovelBeatsMock.mockRejectedValueOnce(new Error("story/outline.md missing"))
+		const pi = makeFakePi()
+		registerBeatsTool(pi)
 		const tool = pi.get("delegate_to_beats")
 		await expect(
-			tool.execute("call-1", { chapter: 1, language: "en" }, undefined, undefined, ctx),
+			tool.execute(
+				"call-1",
+				{ chapter: 1, language: "en" },
+				undefined,
+				undefined,
+				makeFakeCtx({ cwd: tmpDir }),
+			),
 		).rejects.toThrow(/story\/outline\.md missing/)
-		expect(llmCalls).toBe(0)
 	})
 })
