@@ -25,7 +25,8 @@
 		"eval": "node --experimental-strip-types scripts/prompt-eval.ts",
 		"eval:judge": "node --experimental-strip-types scripts/prompt-eval.ts --judge",
 		"release:check": "node --experimental-strip-types scripts/release-check.ts",
-		"novel": "node --experimental-strip-types packages/cli/novel.ts"
+		"novel": "node --experimental-strip-types packages/cli/novel.ts",
+		"corpus:sync": "node --env-file=.env --experimental-strip-types scripts/sync-corpus.ts"
 	},
 	"peerDependencies": {
 		"@earendil-works/pi-ai": "*",
